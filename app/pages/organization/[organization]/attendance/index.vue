@@ -8,16 +8,11 @@
         <!-- Employee Attendance: reuses the existing Monthly Attendance Overview UI -->
         <AttendanceEmployeeAttendanceTab v-if="activeTab === 0" />
 
-        <!-- Coming Soon placeholders (no API, no backend wiring) -->
-        <UiComingSoon v-else-if="activeTab === 1" title="Penalization Policy"
-            description="Configure attendance penalty rules for your organization." testid="attendance-coming-soon" />
-        <UiComingSoon v-else-if="activeTab === 2" title="Penalization Policy Allocation"
-            testid="attendance-coming-soon" />
+        <!-- Time Tracking Policy: master/detail listing wired to the Time Tracking Policy API -->
+        <AttendanceTimeTrackingPolicyTab v-else-if="activeTab === 1" />
 
-        <!-- Time Tracking Policy: master/detail listing + summary UI (isolated mock data, no backend) -->
-        <AttendanceTimeTrackingPolicyTab v-else-if="activeTab === 3" />
-
-        <UiComingSoon v-else-if="activeTab === 4" title="Time Tracking Allocation" testid="attendance-coming-soon" />
+        <!-- Time Tracking Allocation: org-wide allocation list (Phase 3) -->
+        <AttendanceTimeTrackingAllocation v-else-if="activeTab === 2" />
     </div>
 </template>
 
@@ -26,6 +21,7 @@ import { ref, watch, onMounted } from 'vue'
 
 import AttendanceEmployeeAttendanceTab from '~/components/attendance/EmployeeAttendanceTab.vue'
 import AttendanceTimeTrackingPolicyTab from '~/components/attendance/TimeTrackingPolicyTab.vue'
+import AttendanceTimeTrackingAllocation from '~/components/attendance/TimeTrackingAllocation.vue'
 
 definePageMeta({
     layout: 'organization',
@@ -37,16 +33,12 @@ const router = useRouter()
 
 const tabs = [
     { label: 'Employee Attendance', icon: 'ion:calendar-outline', testid: 'attendance-tab-employee' },
-    { label: 'Penalization Policy', icon: 'ion:shield-half-outline', testid: 'attendance-tab-penalization-policy' },
-    { label: 'Penalization Policy Allocation', icon: 'ion:people-outline', testid: 'attendance-tab-penalization-policy-allocation' },
     { label: 'Time Tracking Policy', icon: 'ion:time-outline', testid: 'attendance-tab-time-tracking-policy' },
     { label: 'Time Tracking Allocation', icon: 'ion:timer-outline', testid: 'attendance-tab-time-tracking-allocation' },
 ]
 
 const validTabs = [
     'employee-attendance',
-    'penalization-policy',
-    'penalization-policy-allocation',
     'time-tracking-policy',
     'time-tracking-allocation',
 ]

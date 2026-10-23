@@ -30,16 +30,24 @@
                         data-testid="ttp-item" :data-policy-id="p.id" @click="selectPolicy(p.id)">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-sm font-semibold truncate">{{ p.name }}</span>
-                            <span v-if="p.isDefault"
-                                class="shrink-0 rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-emerald-200"
-                                data-testid="ttp-item-default-badge">DEFAULT</span>
+                            <span class="flex items-center gap-1 shrink-0">
+                                <span v-if="p.is_default"
+                                    class="rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-emerald-200"
+                                    data-testid="ttp-item-default-badge">DEFAULT</span>
+                                <span class="rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wide"
+                                    :class="statusBadgeClass(p.status)" data-testid="ttp-item-status">{{ p.status
+                                    }}</span>
+                            </span>
                         </div>
                         <div class="text-xs text-white/50 mt-0.5">
-                            {{ p.employeesAssigned }} employee{{ p.employeesAssigned === 1 ? '' : 's' }}
+                            {{ counts[p.id] ?? 0 }} employee{{ (counts[p.id] ?? 0) === 1 ? '' : 's' }}
                         </div>
                     </button>
 
-                    <div v-if="!filteredPolicies.length" class="p-4 text-center text-sm text-white/50"
+                    <div v-if="loading" class="p-4 text-center text-sm text-white/50" data-testid="ttp-list-loading">
+                        Loading policies...
+                    </div>
+                    <div v-else-if="!filteredPolicies.length" class="p-4 text-center text-sm text-white/50"
                         data-testid="ttp-empty">
                         No policies match your search.
                     </div>
@@ -54,14 +62,17 @@
                         <div class="flex items-center gap-2 min-w-0">
                             <h2 class="text-lg font-semibold truncate" data-testid="ttp-detail-name">{{ selected.name
                                 }}</h2>
-                            <span v-if="selected.isDefault"
+                            <span v-if="selected.is_default"
                                 class="shrink-0 rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-emerald-200"
                                 data-testid="ttp-detail-default-badge">DEFAULT</span>
+                            <span class="shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wide"
+                                :class="statusBadgeClass(selected.status)" data-testid="ttp-detail-status">{{
+                                    selected.status }}</span>
                             <span class="text-xs text-white/50 shrink-0" data-testid="ttp-detail-employees">{{
-                                selected.employeesAssigned }} employees</span>
+                                counts[selected.id] ?? 0 }} employees</span>
                         </div>
 
-                        <!-- 3-dot action menu (View / Edit / Delete — UI-only, Coming Soon behavior unchanged) -->
+                        <!-- 3-dot action menu (View / Edit / lifecycle / default / archive) -->
                         <div class="relative shrink-0" @click.stop>
                             <button type="button"
                                 class="p-1.5 rounded-lg transition-colors"
@@ -71,7 +82,7 @@
                                 <Icon name="ion:ellipsis-vertical" class="w-4 h-4" />
                             </button>
                             <div v-if="actionMenuOpen"
-                                class="absolute right-0 top-full mt-1 w-36 rounded-lg bg-[#1a1d27] border border-white/15 shadow-xl z-50 py-1">
+                                class="absolute right-0 top-full mt-1 w-40 rounded-lg bg-[#1a1d27] border border-white/15 shadow-xl z-50 py-1">
                                 <button type="button" data-testid="ttp-action-view"
                                     class="w-full text-left px-3 py-2 text-sm text-white/80 hover:bg-white/10 transition-colors flex items-center gap-2"
                                     @click="runAction('View')">
@@ -83,6 +94,24 @@
                                     @click="runAction('Edit')">
                                     <Icon name="ion:create-outline" class="w-3.5 h-3.5" />
                                     Edit
+                                </button>
+                                <button v-if="selected.status === 'DRAFT'" type="button" data-testid="ttp-action-activate"
+                                    class="w-full text-left px-3 py-2 text-sm text-white/80 hover:bg-white/10 transition-colors flex items-center gap-2"
+                                    @click="runAction('Activate')">
+                                    <Icon name="ion:play-circle-outline" class="w-3.5 h-3.5" />
+                                    Activate
+                                </button>
+                                <button v-else type="button" data-testid="ttp-action-deactivate"
+                                    class="w-full text-left px-3 py-2 text-sm text-white/80 hover:bg-white/10 transition-colors flex items-center gap-2"
+                                    @click="runAction('Deactivate')">
+                                    <Icon name="ion:pause-circle-outline" class="w-3.5 h-3.5" />
+                                    Deactivate
+                                </button>
+                                <button v-if="!selected.is_default" type="button" data-testid="ttp-action-set-default"
+                                    class="w-full text-left px-3 py-2 text-sm text-white/80 hover:bg-white/10 transition-colors flex items-center gap-2"
+                                    @click="runAction('SetDefault')">
+                                    <Icon name="ion:star-outline" class="w-3.5 h-3.5" />
+                                    Set as default
                                 </button>
                                 <button type="button" data-testid="ttp-action-delete"
                                     class="w-full text-left px-3 py-2 text-sm text-rose-400 hover:bg-rose-500/10 transition-colors flex items-center gap-2"
@@ -131,10 +160,10 @@
                         </section>
                     </div>
 
-                    <!-- Employees (allocation not implemented yet) -->
-                    <UiComingSoon v-else title="Employees"
-                        description="Employee allocation for this policy will be available in a future phase."
-                        testid="ttp-employees-coming-soon" />
+                    <!-- Employees: read-only list of employees associated with this policy -->
+                    <div v-else class="px-4 py-4" data-testid="ttp-employees">
+                        <AttendanceTimeTrackingPolicyAssignments :policy="selected" />
+                    </div>
                 </template>
 
                 <div v-else class="p-8 text-center text-sm text-white/50" data-testid="ttp-detail-empty">
@@ -151,7 +180,8 @@
                         <h3 class="text-sm font-semibold text-white/85">Policy Allocation</h3>
                     </div>
                     <p class="text-xs leading-relaxed text-white/55">
-                        Rule-based and manual employee assignment will be available in a future phase.
+                        Rule-based allocation will be available in a future phase. Assign employees manually from the
+                        policy's Employees tab.
                     </p>
                     <span
                         class="self-start rounded border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-200">
@@ -161,35 +191,109 @@
             </div>
         </div>
 
-        <!-- Add Time Tracking Policy wizard (UI-only, temporary in-memory state) -->
-        <AttendanceTimeTrackingPolicyWizard v-model="wizardOpen" />
+        <!-- Add / Edit Time Tracking Policy wizard (wired to the policy API) -->
+        <AttendanceTimeTrackingPolicyWizard v-model="wizardOpen" :editing-policy="editTarget" @saved="onSaved" />
+
+        <!-- Archive confirmation -->
+        <UiModal v-model="confirmOpen" :show-header="false" :show-footer="false" width="420px" max-height="80vh">
+            <div class="flex flex-col gap-4" data-testid="ttp-archive-confirm">
+                <div class="flex items-center gap-2">
+                    <Icon name="ion:archive-outline" class="w-5 h-5 text-rose-300" />
+                    <h3 class="text-base font-semibold">Archive policy?</h3>
+                </div>
+                <p class="text-sm text-white/60 leading-relaxed">
+                    "{{ selected?.name }}" will be archived and removed from the active list. Existing assignments and
+                    history are preserved; the policy can no longer be used for new assignments. Archiving also frees
+                    the default slot if it is the default policy.
+                </p>
+                <div class="flex justify-end gap-3">
+                    <UiButton color="#fff" text="Cancel" size="sm" @click="confirmOpen = false" />
+                    <UiButton color="#ff6b81" text="Archive" size="sm" :disabled="archiving"
+                        data-testid="ttp-archive-confirm-go" @click="performArchive" />
+                </div>
+            </div>
+        </UiModal>
     </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { timeTrackingPolicies, defaultTimeTrackingPolicyId } from '~/data/timeTrackingPolicy'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { buildSummarySections, ttpErrorMessage } from '~/utils/timeTrackingPolicy'
 
 const toast = useToast()
 
 const search = ref('')
-const selectedId = ref(defaultTimeTrackingPolicyId)
+const selectedId = ref(null)
 const detailTab = ref(0)
 const actionMenuOpen = ref(false)
 const wizardOpen = ref(false)
+const editTarget = ref(null) // policy being edited (null = create)
+const confirmOpen = ref(false)
+const archiving = ref(false)
+
+const policies = ref([])
+const counts = ref({}) // policy id -> assigned employee count
+const loading = ref(true)
 
 const detailTabs = [
     { label: 'Summary', icon: 'ion:document-text-outline', testid: 'ttp-tab-summary' },
     { label: 'Employees', icon: 'ion:people-outline', testid: 'ttp-tab-employees' },
 ]
 
+const statusBadgeClass = (status) => (status === 'ACTIVE'
+    ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+    : 'border-amber-400/40 bg-amber-500/15 text-amber-200')
+
+/* ------------------------------ API -------------------------------------- */
+// Phase 3: ONE request returns the whole policyId -> count map (replaces the
+// former N+1 per-policy assignment fetches). Counts come from the backend's
+// current-window DISTINCT semantics — never counted client-side.
+const loadCounts = async () => {
+    const { $api } = useNuxtApp()
+    try {
+        const { data } = await $api.get('/time-tracking-policies/employee-counts')
+        counts.value = data?.counts || {}
+    } catch (err) {
+        console.error('[ttp] loadCounts:', err)
+        counts.value = counts.value || {}
+    }
+}
+
+const loadPolicies = async () => {
+    const { $api } = useNuxtApp()
+    loading.value = true
+    try {
+        const { data } = await $api.get('/time-tracking-policies')
+        policies.value = data?.policies || []
+        if (!policies.value.some(p => p.id === selectedId.value)) {
+            selectedId.value = policies.value[0]?.id || null
+        }
+        await loadCounts()
+    } catch (err) {
+        console.error('[ttp] loadPolicies:', err)
+        policies.value = []
+        toast.error({
+            title: 'Failed to load policies',
+            message: ttpErrorMessage(err, 'Could not load time tracking policies'),
+            timeout: 5000,
+        })
+    } finally {
+        loading.value = false
+    }
+}
+
 const filteredPolicies = computed(() => {
     const q = search.value.trim().toLowerCase()
-    if (!q) return timeTrackingPolicies
-    return timeTrackingPolicies.filter(p => p.name.toLowerCase().includes(q))
+    if (!q) return policies.value
+    return policies.value.filter(p => p.name.toLowerCase().includes(q))
 })
 
-const selected = computed(() => timeTrackingPolicies.find(p => p.id === selectedId.value) || null)
+const selected = computed(() => {
+    const base = policies.value.find(p => p.id === selectedId.value) || null
+    if (!base) return null
+    // Attach the data-driven summary (same rendering contract as before)
+    return { ...base, summarySections: buildSummarySections(base) }
+})
 
 const flagRows = (section) => section.rows.filter(r => typeof r.flag === 'boolean')
 const valueRows = (section) => section.rows.filter(r => r.value !== undefined)
@@ -200,23 +304,117 @@ const selectPolicy = (id) => {
     actionMenuOpen.value = false
 }
 
-const onAction = (action) => {
-    toast.info({
-        title: 'Coming Soon',
-        message: `${action} is not available for Time Tracking Policies yet.`,
-        timeout: 3000,
-    })
+/* ------------------------------ actions ---------------------------------- */
+/** Partial PUT for lifecycle/default actions: echo name/description/is_default
+ *  so nothing else changes; omitted sections/sources keep their values. */
+const putPartial = async (policy, extra) => {
+    const { $api } = useNuxtApp()
+    const body = {
+        name: policy.name,
+        description: policy.description || '',
+        is_default: !!policy.is_default,
+        ...extra,
+    }
+    await $api.put(`/time-tracking-policies/${policy.id}`, body)
 }
 
-const runAction = (action) => {
+const runAction = async (action) => {
     actionMenuOpen.value = false
-    onAction(action)
+    const policy = policies.value.find(p => p.id === selectedId.value)
+    if (!policy && action !== 'View') return
+
+    try {
+        if (action === 'View') {
+            detailTab.value = 0
+            return
+        }
+
+        if (action === 'Edit') {
+            const { $api } = useNuxtApp()
+            const { data } = await $api.get(`/time-tracking-policies/${policy.id}`)
+            editTarget.value = data?.policy || null
+            wizardOpen.value = true
+            return
+        }
+
+        if (action === 'Activate' || action === 'Deactivate') {
+            const status = action === 'Activate' ? 'ACTIVE' : 'DRAFT'
+            await putPartial(policy, { status })
+            toast.success({
+                title: action === 'Activate' ? 'Policy activated' : 'Policy moved to draft',
+                message: `"${policy.name}" is now ${status}.`,
+                timeout: 3000,
+            })
+            await loadPolicies()
+            return
+        }
+
+        if (action === 'SetDefault') {
+            // Backend enforces ONE default per org — a conflicting second
+            // default is rejected (409) and surfaced verbatim, never silently
+            // overwriting the existing default.
+            await putPartial(policy, { is_default: true })
+            toast.success({
+                title: 'Default policy set',
+                message: `"${policy.name}" is now the organization default.`,
+                timeout: 3000,
+            })
+            await loadPolicies()
+            return
+        }
+
+        if (action === 'Delete') {
+            confirmOpen.value = true
+        }
+    } catch (err) {
+        toast.error({
+            title: action === 'SetDefault' ? 'Could not set default' : 'Action failed',
+            message: ttpErrorMessage(err, `Failed to ${action.toLowerCase()} the policy`),
+            timeout: 6000,
+        })
+    }
 }
+
+const performArchive = async () => {
+    const policy = policies.value.find(p => p.id === selectedId.value)
+    if (!policy) return
+    archiving.value = true
+    try {
+        const { $api } = useNuxtApp()
+        await $api.delete(`/time-tracking-policies/${policy.id}`)
+        confirmOpen.value = false
+        toast.success({
+            title: 'Policy archived',
+            message: `"${policy.name}" was archived. History and assignments are preserved.`,
+            timeout: 3000,
+        })
+        await loadPolicies()
+    } catch (err) {
+        toast.error({
+            title: 'Archive failed',
+            message: ttpErrorMessage(err, 'Could not archive the policy'),
+            timeout: 6000,
+        })
+    } finally {
+        archiving.value = false
+    }
+}
+
+const onSaved = async (policy) => {
+    await loadPolicies()
+    if (policy?.id) selectedId.value = policy.id
+}
+
+// Clear the edit target whenever the wizard closes
+watch(wizardOpen, (v) => { if (!v) editTarget.value = null })
 
 const closeActionMenu = () => {
     actionMenuOpen.value = false
 }
 
-onMounted(() => document.addEventListener('click', closeActionMenu))
+onMounted(() => {
+    loadPolicies()
+    document.addEventListener('click', closeActionMenu)
+})
 onBeforeUnmount(() => document.removeEventListener('click', closeActionMenu))
 </script>

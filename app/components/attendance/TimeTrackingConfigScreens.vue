@@ -119,7 +119,7 @@
                                         class="flex items-center gap-2 min-w-[150px] rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs text-white/75 hover:border-white/25 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-left"
                                         @click.stop="wfhDaysOpen = !wfhDaysOpen">
                                         <span class="flex-1 min-w-0 truncate">{{ config.workFromHomeAllowedDays.length
-                                            ? config.workFromHomeAllowedDays.map(d => d.slice(0, 3)).join(', ')
+                                            ? config.workFromHomeAllowedDays.map(d => dayLabel(d).slice(0, 3)).join(', ')
                                             : 'Select days' }}</span>
                                         <Icon name="lucide:chevron-down"
                                             class="w-3.5 h-3.5 shrink-0 opacity-80 transition-transform"
@@ -132,7 +132,7 @@
                                                 :data-day="d"
                                                 class="px-3 py-1.5 flex items-center gap-2 text-sm text-white/85 cursor-pointer transition-colors hover:bg-white/5"
                                                 @click.stop="toggleWfhDay(d)">
-                                                <span class="flex-1">{{ d }}</span>
+                                                <span class="flex-1">{{ dayLabel(d) }}</span>
                                                 <Icon v-if="config.workFromHomeAllowedDays.includes(d)"
                                                     name="lucide:check" class="w-3.5 h-3.5 text-emerald-300" />
                                             </li>
@@ -236,11 +236,34 @@
                             <input type="checkbox" v-model="config.onDutyReasonRequired" data-testid="ttp-onduty-reason" class="w-4 h-4 shrink-0 rounded border-white/20 bg-white/10 text-emerald-400 focus:ring-emerald-400/50" />
                             <span class="text-sm text-white/80 group-hover:text-white transition-colors">Employees are required to select a reason for going On-Duty</span>
                         </label>
+
+                        <!-- Admin-configured reason options (repeatable rows) -->
+                        <div v-if="config.onDutyReasonRequired" class="flex flex-col gap-1.5 pl-6 sm:pl-0"
+                            data-testid="ttp-onduty-reasons">
+                            <span class="text-sm text-white/70">Reasons</span>
+                            <div v-for="(reason, i) in config.onDutyReasons" :key="i" class="flex items-center gap-2"
+                                data-testid="ttp-onduty-reason-row">
+                                <input v-model="config.onDutyReasons[i]" data-testid="ttp-onduty-reason-input"
+                                    placeholder="e.g. Client Visit"
+                                    class="flex-1 min-w-0 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-sm text-white placeholder:text-white/40 focus:outline-none focus:ring-1 focus:ring-emerald-400/50" />
+                                <button type="button" data-testid="ttp-onduty-reason-remove" aria-label="Remove reason"
+                                    class="shrink-0 w-7 h-7 rounded-lg border border-white/15 bg-white/5 text-white/60 hover:text-white hover:border-white/25 transition-colors"
+                                    @click="config.onDutyReasons.splice(i, 1)">
+                                    <Icon name="lucide:minus" class="w-3.5 h-3.5 mx-auto" />
+                                </button>
+                            </div>
+                            <button type="button" data-testid="ttp-onduty-reason-add"
+                                class="self-start flex items-center gap-1.5 text-xs font-semibold text-emerald-300 hover:text-emerald-200 transition-colors"
+                                @click="config.onDutyReasons.push('')">
+                                <Icon name="lucide:plus" class="w-3.5 h-3.5" />
+                                <span>Add reason</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Additional Settings (only when Work from home is ON) -->
-                <div v-if="config.workFromHome" class="rounded-xl border border-white/10 bg-white/5"
+                <!-- Additional Settings (when Work from home OR On-duty is ON) -->
+                <div v-if="config.workFromHome || config.onDuty" class="rounded-xl border border-white/10 bg-white/5"
                     data-testid="ttp-remote-additional-settings">
                     <button type="button" data-testid="ttp-remote-additional-toggle" :aria-expanded="config.remoteAdditionalSettingsExpanded"
                         class="w-full px-4 py-3 flex items-center justify-between gap-4 text-left"
@@ -253,7 +276,7 @@
                             class="w-4 h-4 shrink-0 text-white/60" />
                     </button>
 
-                    <div v-if="config.remoteAdditionalSettingsExpanded && config.workFromHome"
+                    <div v-if="config.remoteAdditionalSettingsExpanded && (config.workFromHome || config.onDuty)"
                         class="border-t border-white/10 px-4 py-2.5 flex flex-col gap-2.5"
                         data-testid="ttp-remote-additional-body">
                         <!-- Restriction -->
@@ -472,6 +495,29 @@
                                 class="w-4 h-4 shrink-0 rounded border-white/20 bg-white/10 text-emerald-400 focus:ring-emerald-400/50" />
                             <span class="text-sm text-white/80 group-hover:text-white transition-colors">Employee is required to choose a reason for regularisation</span>
                         </label>
+
+                        <!-- Admin-configured reason options (repeatable rows) -->
+                        <div v-if="config.attendanceRegularisationReasonRequired" class="flex flex-col gap-1.5 pl-6 sm:pl-0"
+                            data-testid="ttp-reg-reasons">
+                            <span class="text-sm text-white/70">Reasons</span>
+                            <div v-for="(reason, i) in config.attendanceRegularisationReasons" :key="i" class="flex items-center gap-2"
+                                data-testid="ttp-reg-reason-row">
+                                <input v-model="config.attendanceRegularisationReasons[i]" data-testid="ttp-reg-reason-input"
+                                    placeholder="e.g. Forgot to mark attendance"
+                                    class="flex-1 min-w-0 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 text-sm text-white placeholder:text-white/40 focus:outline-none focus:ring-1 focus:ring-emerald-400/50" />
+                                <button type="button" data-testid="ttp-reg-reason-remove" aria-label="Remove reason"
+                                    class="shrink-0 w-7 h-7 rounded-lg border border-white/15 bg-white/5 text-white/60 hover:text-white hover:border-white/25 transition-colors"
+                                    @click="config.attendanceRegularisationReasons.splice(i, 1)">
+                                    <Icon name="lucide:minus" class="w-3.5 h-3.5 mx-auto" />
+                                </button>
+                            </div>
+                            <button type="button" data-testid="ttp-reg-reason-add"
+                                class="self-start flex items-center gap-1.5 text-xs font-semibold text-emerald-300 hover:text-emerald-200 transition-colors"
+                                @click="config.attendanceRegularisationReasons.push('')">
+                                <Icon name="lucide:plus" class="w-3.5 h-3.5" />
+                                <span>Add reason</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -847,8 +893,11 @@ const ordinal = (n) => {
 }
 const cutoffDays = Array.from({ length: 31 }, (_, i) => ordinal(i + 1))
 
-// Remote Work — WFH allowed-days multi-select (local UI-only)
-const allRemoteDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+// Remote Work — WFH allowed-days multi-select (local UI-only).
+// Stored values are canonical MONDAY..SUNDAY (project convention, mirrors the
+// weekly-off enum); dayLabel() renders them as display labels for the UI.
+const allRemoteDays = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY']
+const dayLabel = (d) => d.charAt(0) + d.slice(1).toLowerCase()
 const wfhDaysOpen = ref(false)
 const toggleWfhDay = (d) => {
     const arr = props.config.workFromHomeAllowedDays
@@ -861,8 +910,8 @@ const closeWfhDaysMenu = (e) => {
 }
 onMounted(() => document.addEventListener('mousedown', closeWfhDaysMenu))
 onBeforeUnmount(() => document.removeEventListener('mousedown', closeWfhDaysMenu))
-// WFH OFF -> immediately collapse Additional Settings (values kept in memory)
-watch(() => props.config.workFromHome, (v) => {
+// WFH + On-duty both OFF -> immediately collapse Additional Settings (values kept in memory)
+watch(() => props.config.workFromHome || props.config.onDuty, (v) => {
     if (!v) props.config.remoteAdditionalSettingsExpanded = false
 })
 

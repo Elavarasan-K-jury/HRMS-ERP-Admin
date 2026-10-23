@@ -74,6 +74,24 @@
                         </button>
                     </div>
                 </div>
+                <!-- Attendance Time Tracking Policy — READ in both contexts;
+                     EDIT control only for Org Admin (canEdit). Org Admin shows
+                     the EXPLICIT assignment only (org-default = "Not assigned"
+                     there — Phase 3B contract). Employee Portal additionally
+                     labels an org-default fallback as "Organization Default"
+                     (Phase 3C CASE 2) without ever presenting it as explicit. -->
+                <div class="ttp-field">
+                    <span class="label">Attendance Time Tracking Policy</span>
+                    <div class="flex items-center gap-2">
+                        <span :data-testid="ttpExplicitId ? 'ttp-profile-value' : 'ttp-profile-empty'">{{ ttpDisplay }}</span>
+                        <button v-if="canEdit" class="edit-link" @click="openTtpDrawer" title="Update Attendance Time Tracking Policy"
+                            data-testid="ttp-profile-edit">
+                            <Icon name="lucide:pencil" class="h-3 w-3" />
+                        </button>
+                    </div>
+                    <p v-if="ttpDefaultBadge" class="ttp-sub" data-testid="ttp-profile-default">Organization Default</p>
+                    <p v-if="ttpLoadError" class="empty">Failed to load time tracking policy.</p>
+                </div>
             </div>
             <p v-if="loadingShift" class="empty">Loading shift details…</p>
             <p v-else-if="shiftLoadError" class="empty">Failed to load shift details.</p>
@@ -128,12 +146,22 @@
         :current-assignment="weeklyOffAssignment"
         @saved="onWeeklyOffSaved"
     />
+
+    <EmployeeTimeTrackingPolicyDrawer
+        v-if="canEdit"
+        v-model="ttpDrawerOpen"
+        :employee-id="empId"
+        :organization-id="orgId"
+        :resolution="ttpResolution"
+        @saved="onTtpSaved"
+    />
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import EmployeeHolidayPolicyDrawer from './EmployeeHolidayPolicyDrawer.vue'
 import EmployeeShiftDrawer from './EmployeeShiftDrawer.vue'
+import EmployeeTimeTrackingPolicyDrawer from './EmployeeTimeTrackingPolicyDrawer.vue'
 import EmployeeWeeklyOffDrawer from './EmployeeWeeklyOffDrawer.vue'
 import { todayStr } from '~/data/shiftRotation'
 
@@ -257,12 +285,13 @@ const loadShiftData = async () => {
     shiftLoadError.value = false
     try {
         const { $api } = useNuxtApp()
-        // canEdit=false (Employee Portal): legacy active_only behavior, unchanged.
-        // canEdit=true (Org Admin): load ALL assignments so future/upcoming rows are visible.
+        // BOTH scopes load ALL assignments and resolve as-of-date below
+        // (covering today, else earliest future with a "(from date)" label).
+        // The former portal-only active_only=true hid valid future rows and
+        // emptied the list between windows — Phase 3C root cause of
+        // "Not assigned" while a real assignment existed.
         const { data } = await $api.get('/shift-assignments', {
-            params: props.canEdit
-                ? { employee_id: empId.value }
-                : { employee_id: empId.value, active_only: true },
+            params: { employee_id: empId.value },
         })
         const assigns = data?.assignments || []
         const withShift = await Promise.all(assigns.map(async (a) => {
@@ -276,12 +305,9 @@ const loadShiftData = async () => {
         assignments.value = withShift
     } catch (err) {
         console.error('[JobTab] Shift load failed:', err)
-        if (props.canEdit) {
-            // Org Admin: never mask a failed load as "no assignment"
-            shiftLoadError.value = true
-        } else {
-            assignments.value = [] // legacy Employee Portal behavior, unchanged
-        }
+        // BOTH scopes: never mask a failed load as "no assignment" (Phase 3C).
+        assignments.value = []
+        shiftLoadError.value = true
     } finally {
         loadingShift.value = false
     }
@@ -289,13 +315,12 @@ const loadShiftData = async () => {
 
 onMounted(loadShiftData)
 
-// canEdit=false (Employee Portal): first active row — exactly the previous behavior.
-// canEdit=true (Org Admin): resolve with date-only inclusive bounds:
+// Shared as-of-date resolution (BOTH scopes — Phase 3C unified the portal
+// with this Org Admin behavior):
 //   covering today -> today's assignment; else earliest future row (upcoming);
-//   past-only / none -> null (Add Shift).
+//   past-only / none -> null (Add Shift / Not assigned).
 const resolvedAssignment = computed(() => {
     const rows = assignments.value
-    if (!props.canEdit) return rows[0] || null
     const today = todayStr()
     const covering = rows.find((r) => {
         const from = dayOnly(r.valid_from)
@@ -505,9 +530,73 @@ async function onHolidayPolicySaved() {
     await loadHolidayPolicy()
 }
 
+/* ------------------------------------------------------------
+ * Attendance Time Tracking Policy — READ in both contexts (Phase 3C).
+ *   canEdit only gates the EDIT control/drawer (Org Admin); loading and
+ *   display happen for the Employee Portal too. Org Admin shows the EXPLICIT
+ *   assignment only (default fallback = "Not assigned" there — Phase 3B);
+ *   the portal additionally labels a default fallback "Organization Default"
+ *   (never as an explicit assignment).
+ * ---------------------------------------------------------- */
+const ttpResolution = ref(null)
+const ttpLoadError = ref(false)
+const ttpLoading = ref(false)
+const ttpDrawerOpen = ref(false)
+
+const ttpExplicitId = computed(() =>
+    ttpResolution.value?.reason === 'ASSIGNMENT' ? (ttpResolution.value?.policy?.id || '') : '')
+
+const ttpDisplay = computed(() => {
+    if (ttpLoading.value) return '…'
+    const r = ttpResolution.value
+    if (r?.reason === 'ASSIGNMENT' && r.policy) return r.policy.name || ''
+    // Employee Portal CASE 2: org-default fallback shows the policy name (the
+    // "Organization Default" sub-line comes from ttpDefaultBadge). Org Admin
+    // keeps the Phase 3B contract: no explicit assignment -> "Not assigned".
+    if (!props.canEdit && r?.reason === 'ORG_DEFAULT' && r.policy) return r.policy.name || ''
+    return 'Not assigned'
+})
+
+const ttpDefaultBadge = computed(() =>
+    !props.canEdit &&
+    ttpResolution.value?.reason === 'ORG_DEFAULT' &&
+    !!ttpResolution.value?.policy)
+
+const loadTtpData = async () => {
+    if (!empId.value) return
+    ttpLoading.value = true
+    ttpLoadError.value = false
+    try {
+        const { $api } = useNuxtApp()
+        // Resolve for TODAY — reason distinguishes ASSIGNMENT (explicit) vs
+        // ORG_DEFAULT (fallback) vs NONE. READ only: no mutation ever.
+        const { data } = await $api.get('/time-tracking-policies/resolve', {
+            params: { employee_id: empId.value, date: todayStr() },
+        })
+        ttpResolution.value = data
+    } catch (err) {
+        console.error('[JobTab] Time tracking policy resolve failed:', err)
+        ttpResolution.value = null
+        ttpLoadError.value = true
+    } finally {
+        ttpLoading.value = false
+    }
+}
+
+function openTtpDrawer() {
+    if (!props.canEdit) return
+    ttpDrawerOpen.value = true
+}
+
+async function onTtpSaved() {
+    await loadTtpData()
+}
+
 onMounted(loadHolidayPolicy)
 
 onMounted(loadWeeklyOffData)
+
+onMounted(loadTtpData)
 </script>
 
 <style scoped>
@@ -629,6 +718,16 @@ onMounted(loadWeeklyOffData)
 
 .holiday-policy-field {
     grid-column: 1 / -1;
+}
+
+.ttp-field {
+    grid-column: 1 / -1;
+}
+
+.ttp-sub {
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.45);
+    margin-top: 2px;
 }
 
 .weekly-off-field {

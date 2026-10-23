@@ -114,7 +114,7 @@
                         :class="i === activeItem
                             ? 'bg-emerald-500/15 border-l-emerald-400 text-white'
                             : 'border-l-transparent text-white/60 hover:bg-white/5 hover:text-white'"
-                        @click="activeItem = i">
+                        @click="requestNavigate(i)">
                         <Icon name="ion:settings-outline" class="w-4 h-4 shrink-0"
                             :class="i === activeItem ? 'text-emerald-300' : 'text-white/40'" />
                         {{ item }}
@@ -139,7 +139,31 @@
             <div v-if="isConfigItem" class="flex justify-end gap-3 pt-3 border-t border-white/10 mt-auto">
                 <UiButton data-testid="ttp-config-discard" color="#fff" text="Discard Changes" size="sm"
                     @click="discardConfig" />
-                <UiButton data-testid="ttp-config-save" color="#4aff7a" text="Save" size="sm" @click="saveConfig" />
+                <UiButton data-testid="ttp-config-save" color="#4aff7a" :text="saveLabel" size="sm"
+                    :disabled="saving" @click="saveConfig()" />
+            </div>
+        </div>
+    </UiModal>
+
+    <!-- ============ UNSAVED-CHANGES GUARD (section navigation) ============ -->
+    <UiModal v-model="confirmNavOpen" :show-header="false" :show-footer="false" width="420px" max-height="80vh">
+        <div class="flex flex-col gap-4" data-testid="ttp-unsaved-confirm">
+            <div class="flex items-center gap-2">
+                <Icon name="lucide:alert-triangle" class="w-5 h-5 text-amber-300" />
+                <h3 class="text-base font-semibold text-amber-100" data-testid="ttp-unsaved-title">Unsaved changes</h3>
+            </div>
+            <div class="rounded-lg border border-amber-400/40 bg-amber-500/10 px-3.5 py-3">
+                <p class="text-sm text-amber-50/90 leading-relaxed" data-testid="ttp-unsaved-message">
+                    You have unsaved changes in this section. Do you want to save them before continuing?
+                </p>
+            </div>
+            <div class="flex flex-wrap justify-end gap-3">
+                <UiButton data-testid="ttp-unsaved-cancel" color="#fff" text="Cancel" size="sm"
+                    :disabled="saving" @click="cancelPendingNav" />
+                <UiButton data-testid="ttp-unsaved-discard" color="#fff" text="Discard Changes" size="sm"
+                    :disabled="saving" @click="discardAndContinue" />
+                <UiButton data-testid="ttp-unsaved-save" color="#4aff7a" text="Save &amp; Continue" size="sm"
+                    :disabled="saving" @click="saveAndContinue" />
             </div>
         </div>
     </UiModal>
@@ -147,20 +171,28 @@
 
 <script setup>
 import { ref, reactive, computed, watch } from 'vue'
+import {
+    normalizeTimeTrackingPolicy,
+    sourcesFromWizard,
+    policyToWizardState,
+    ttpErrorMessage,
+} from '~/utils/timeTrackingPolicy'
 
 const toast = useToast()
 
 const props = defineProps({
     modelValue: { type: Boolean, default: false },
+    // When set, the wizard edits this existing policy (hydrate -> normalize -> PUT)
+    editingPolicy: { type: Object, default: null },
 })
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'saved'])
 
 const open = computed({
     get: () => props.modelValue,
     set: (v) => emit('update:modelValue', v),
 })
 
-// ---- temporary in-memory wizard state (never persisted, never sent anywhere) ----
+// ---- wizard step state (UI navigation; the ANSWERS map to sources[] on save) ----
 const step = ref(1)
 const bioMetric = ref(null)      // true | false | null
 const captureMethod = ref(null)  // 'WEB' | null
@@ -168,12 +200,12 @@ const remoteWork = ref(null)     // true | false | null
 const completed = ref(false)
 const activeItem = ref(0)
 
-// ---- temporary in-memory configuration state (local only, no persistence) ----
+// ---- configuration state (normalized into the five backend sections on Save) ----
 const defaultConfig = () => ({
     workFromHome: false,
     onDuty: false,
 
-    // Remote Work — WFH body (local, UI-only)
+    // Remote Work — WFH body (-> remoteConfig)
     workFromHomeMaxDaysEnabled: false,
     workFromHomeMaxDays: '',
     workFromHomeFrequency: 'Week',
@@ -194,7 +226,7 @@ const defaultConfig = () => ({
     workFromHomeDaysEnabled: false,
     workFromHomeAllowedDays: [],
 
-    // Remote Work — On-duty body (local, UI-only)
+    // Remote Work — On-duty body (-> remoteConfig)
     onDutyMaxDaysEnabled: false,
     onDutyMaxDays: '',
     onDutyFrequency: 'Week',
@@ -211,8 +243,11 @@ const defaultConfig = () => ({
     onDutyPastDateEnabled: false,
     onDutyPastDateCutoff: '10th',
     onDutyReasonRequired: false,
+    onDutyReasons: [], // admin-configured reason options (-> remoteConfig)
 
-    // Remote Work — Additional Settings (depends on Work from home, local, UI-only)
+    // Remote Work — Additional Settings (-> remoteConfig; real business rules,
+    // apply to WFH AND On-duty; remoteAdditionalSettingsExpanded is UI-only
+    // accordion state and is never sent to the backend)
     remoteAdditionalSettingsExpanded: false,
     remoteAdditionalRestrictionEnabled: false,
     remoteAdditionalRestrictionType: 'Holidays & Weekly Offs',
@@ -223,9 +258,9 @@ const defaultConfig = () => ({
     webClockIn: true, // Web capture method was chosen in the wizard
     firstClockInCommentRequired: false,
     ipRestrictionEnabled: false,
-    selectedIpNetworkIds: [], // selected Organization IP network IDs (local, UI-only)
+    selectedIpNetworkIds: [], // selected Organization IP network IDs (-> webConfig)
 
-    // Regularise — local, UI-only configuration state (no persistence)
+    // Regularise — Adjustment + Regularisation (-> regularisationConfig)
     attendanceAdjustmentEnabled: false,
     attendanceAdjustmentMode: 'add/edit all logs',
     attendanceAdjustmentFrequencyEnabled: false,
@@ -245,8 +280,9 @@ const defaultConfig = () => ({
     attendanceRegularisationPastDateCutoffEnabled: false,
     attendanceRegularisationPastDateCutoff: '10th',
     attendanceRegularisationReasonRequired: false,
+    attendanceRegularisationReasons: [], // admin-configured reason options (-> regularisationConfig)
 
-    // Regularise — Partial Day (local, UI-only)
+    // Regularise — Partial Day (-> regularisationConfig)
     partialDayEnabled: false,
     partialDayLimitMode: 'Minutes',
     partialDayDuration: '',
@@ -263,7 +299,7 @@ const defaultConfig = () => ({
     partialDayAdvanceDays: '',
     partialDayPastDatedAllowed: false,
 
-    // Regularise — Mandatory Approval (local, UI-only; visible only while
+    // Mandatory Approval (-> approvalConfig; visible only while
     // attendanceAdjustmentEnabled is true)
     mandatoryApprovalEnabled: false,
     mandatoryApprovalThreshold: 0,
@@ -274,6 +310,52 @@ const defaultConfig = () => ({
 })
 const config = reactive(defaultConfig())
 const policyName = ref('')
+// One policy for the whole wizard session: null on create until the first
+// section save POSTs the DRAFT; the existing policy id when editing.
+const policyId = ref(null)
+
+// ---- unsaved-changes tracking (per section; normalized snapshots) ----------
+// One snapshot per persisted section group: 'remote' | 'web' |
+// 'regularisation' (approval travels together with regularisation — the
+// regularise screen saves both, so both live in its snapshot). Snapshots are
+// STABLE SERIALIZATIONS of the canonical section payload (the exact
+// normalizeTimeTrackingPolicy() output a section save persists), so key
+// ordering, Vue proxies and UI-only presentation state (e.g. the Additional
+// Settings accordion) can never produce a false dirty flag. Opening the
+// wizard snapshots the hydrated (edit) or default (create) state, which by
+// construction makes a freshly opened section CLEAN.
+const SECTION_KEY_BY_SCREEN = { remote: 'remote', web: 'web', regularise: 'regularisation' }
+const savedSnapshots = reactive({ remote: null, web: null, regularisation: null })
+
+// Key-order-independent JSON: objects serialize with sorted keys, arrays keep
+// their actual order (array order is meaningful and compared by value).
+const stableJson = (value) => {
+    if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
+    if (value && typeof value === 'object') {
+        const keys = Object.keys(value).sort()
+        return `{${keys.map((k) => `${JSON.stringify(k)}:${stableJson(value[k])}`).join(',')}}`
+    }
+    const json = JSON.stringify(value)
+    return json === undefined ? 'null' : json
+}
+
+// Snapshot of the section(s) a screen persists, from an already-normalized
+// body (the exact payload a save sends).
+const snapshotOf = (screen, body) => {
+    if (screen === 'remote') return stableJson({ remote: body.remote })
+    if (screen === 'web') return stableJson({ web: body.web })
+    return stableJson({ regularisation: body.regularisation, approval: body.approval })
+}
+
+// Current on-screen state of a section as a comparable snapshot string.
+const snapshotNow = (screen) =>
+    snapshotOf(screen, normalizeTimeTrackingPolicy({ name: 'snapshot', sources: [], config }))
+
+const refreshSectionSnapshots = () => {
+    savedSnapshots.remote = snapshotNow('remote')
+    savedSnapshots.web = snapshotNow('web')
+    savedSnapshots.regularisation = snapshotNow('regularise')
+}
 
 const resetConfig = () => {
     Object.assign(config, defaultConfig())
@@ -287,11 +369,29 @@ const resetState = () => {
     remoteWork.value = null
     completed.value = false
     activeItem.value = 0
+    policyId.value = null
     resetConfig()
 }
 
-// Reset whenever the wizard is closed (X, backdrop click, or parent close)
-watch(() => props.modelValue, (v) => { if (!v) resetState() })
+// Reset whenever the wizard is closed (X, backdrop click, or parent close).
+// On open: fresh state, then hydrate from editingPolicy when present.
+watch(() => props.modelValue, (v) => {
+    confirmNavOpen.value = false // never carry the unsaved-changes dialog across cycles
+    resetState()
+    if (v && props.editingPolicy) {
+        const state = policyToWizardState(props.editingPolicy, defaultConfig())
+        policyName.value = state.name
+        policyId.value = props.editingPolicy.id || null
+        step.value = 1
+        bioMetric.value = state.steps.bioMetric
+        captureMethod.value = state.steps.captureMethod
+        remoteWork.value = state.steps.remoteWork
+        Object.assign(config, state.config)
+    }
+    // Pristine baseline: the hydrated (edit) or default (create) state is the
+    // last saved state — opening the wizard never marks a section dirty.
+    refreshSectionSnapshots()
+})
 
 const selectedChoiceClass = 'border-emerald-400 bg-emerald-500/15 text-emerald-200'
 const idleChoiceClass = 'border-white/15 text-white/80 hover:bg-white/5 hover:border-white/25'
@@ -366,26 +466,299 @@ const configItems = computed(() => {
 })
 
 // ---- configuration screens (this phase) vs placeholders (future phases) ----
-const activeScreen = computed(() => {
-    const item = configItems.value[activeItem.value]
-    if (item === 'Remote Work') return 'remote'
-    if (item === 'Web Clock-in') return 'web'
-    if (item === 'Regularisation') return 'regularise'
-    return null
-})
+const screenForItem = (item) =>
+    (item === 'Remote Work' ? 'remote'
+        : item === 'Web Clock-in' ? 'web'
+            : item === 'Regularisation' ? 'regularise'
+                : null)
+const activeScreen = computed(() => screenForItem(configItems.value[activeItem.value]))
 const isConfigItem = computed(() => activeScreen.value !== null)
 
-// UI-only Save: no API, no persistence — clearly communicated via toast
-const saveConfig = () => {
-    toast.info({
-        title: 'Coming Soon',
-        message: 'Policy saving will be implemented in a future phase.',
-        timeout: 3000,
+// Next sidebar item that has a real configuration screen (skips placeholders
+// such as Bio-metric); -1 when the active item is the last config screen.
+const nextConfigIndex = () => {
+    for (let i = activeItem.value + 1; i < configItems.value.length; i++) {
+        if (screenForItem(configItems.value[i])) return i
+    }
+    return -1
+}
+// Footer button: "Save & Continue" advances, the final config screen "Save" finishes.
+const saveLabel = computed(() => (nextConfigIndex() >= 0 ? 'Save & Continue' : 'Save'))
+
+// ---- Save: SECTION-BY-SECTION persistence (one policy per session) ----
+// CREATE: the first successful save POSTs a legitimate DRAFT (name +
+// description + sources only — sections default server-side), stores its
+// policyId for the remainder of the session, then PUTs ONLY the active
+// screen's section to /sections/:section. EDIT: policyId is the existing
+// policy; root identity (name/description) is synced through the full PUT
+// only when it actually changed — section endpoints never touch root fields.
+// Every save preserves all other sections server-side.
+const saving = ref(false)
+
+const saveConfig = async (navTo = null) => {
+    // Reuse the existing `saving` guard: a rapid second click must never fire
+    // a duplicate section-save request or navigate twice.
+    if (saving.value) return false
+    const name = String(policyName.value || '').trim()
+    if (!name) {
+        toast.error({
+            title: 'Name required',
+            message: 'Give this time tracking policy a name before saving.',
+            timeout: 4000,
+        })
+        return false
+    }
+
+    const sources = sourcesFromWizard({
+        bioMetric: bioMetric.value,
+        captureMethod: captureMethod.value,
+        remoteWork: remoteWork.value,
     })
+    if (!sources.length) {
+        toast.error({
+            title: 'Source required',
+            message: 'At least one attendance source must be selected.',
+            timeout: 4000,
+        })
+        return false
+    }
+
+    const editing = props.editingPolicy
+    const body = normalizeTimeTrackingPolicy({
+        name,
+        description: editing ? (editing.description || '') : '',
+        status: editing ? '' : 'DRAFT',
+        isDefault: editing ? !!editing.is_default : false,
+        sources,
+        config,
+    })
+
+    // The footer/dialog only ever save for real config screens; this is the
+    // section this save persists (the regularise screen also carries approvalConfig).
+    const screen = activeScreen.value
+    if (!screen) return false
+
+    // Conditional configuration rules (mirror the backend schema) — fast UX
+    // feedback before the request, scoped to the section being saved; blank
+    // reason drafts were already trimmed by normalizeTimeTrackingPolicy().
+    if (screen === 'remote' && body.remote.workFromHomeDaysEnabled && !body.remote.workFromHomeAllowedDays.length) {
+        toast.error({
+            title: 'Allowed days required',
+            message: 'Select at least one day.',
+            timeout: 4000,
+        })
+        return false
+    }
+    if (screen === 'remote' && body.remote.onDutyReasonRequired) {
+        if (!body.remote.onDutyReasons.length) {
+            toast.error({
+                title: 'On-duty reasons required',
+                message: 'Add at least one On-duty reason.',
+                timeout: 4000,
+            })
+            return false
+        }
+        if (new Set(body.remote.onDutyReasons).size !== body.remote.onDutyReasons.length) {
+            toast.error({
+                title: 'Duplicate reasons',
+                message: 'On-duty reasons must be unique.',
+                timeout: 4000,
+            })
+            return false
+        }
+    }
+    if (screen === 'regularise' && body.regularisation.attendanceRegularisationReasonRequired) {
+        if (!body.regularisation.attendanceRegularisationReasons.length) {
+            toast.error({
+                title: 'Reasons required',
+                message: 'Add at least one regularisation reason.',
+                timeout: 4000,
+            })
+            return false
+        }
+        if (
+            new Set(body.regularisation.attendanceRegularisationReasons).size !==
+            body.regularisation.attendanceRegularisationReasons.length
+        ) {
+            toast.error({
+                title: 'Duplicate reasons',
+                message: 'Regularisation reasons must be unique.',
+                timeout: 4000,
+            })
+            return false
+        }
+    }
+
+    saving.value = true
+    try {
+        const { $api } = useNuxtApp()
+        const base = '/time-tracking-policies'
+
+        // 1) Root identity sync (EDIT only, and only when changed): full PUT
+        //    with sections omitted — the existing partial-update contract keeps
+        //    every section, status and sources untouched.
+        if (editing && (name !== (editing.name || '') || body.description !== (editing.description || ''))) {
+            await $api.put(`${base}/${policyId.value}`, {
+                name,
+                description: body.description,
+                is_default: !!editing.is_default,
+            })
+        }
+
+        // 2) Create the DRAFT once — the id is kept for the rest of the
+        //    session; later saves never create another policy.
+        if (!policyId.value) {
+            const { data } = await $api.post(base, {
+                name,
+                description: body.description,
+                is_default: false,
+                sources,
+            })
+            policyId.value = data?.policy?.id || null
+            if (!policyId.value) throw new Error('Policy creation returned no id')
+        }
+
+        // 3) Persist ONLY this screen's section(s); other sections and root
+        //    fields are preserved by the endpoint (single-section update).
+        const putSection = async (section, payload) =>
+            (await $api.put(`${base}/${policyId.value}/sections/${section}`, payload)).data
+        let saved = null
+        if (screen === 'remote') {
+            saved = await putSection('remote', body.remote)
+        } else if (screen === 'web') {
+            saved = await putSection('web', body.web)
+        } else {
+            // Regularisation screen owns regularisationConfig + approvalConfig.
+            await putSection('regularisation', body.regularisation)
+            saved = await putSection('approval', body.approval)
+        }
+
+        // 4) Saved snapshot: the canonical payload that was JUST persisted
+        //    (taken from `body`, not from live state, so values typed while
+        //    the request was in flight keep the section correctly DIRTY).
+        savedSnapshots[SECTION_KEY_BY_SCREEN[screen]] = snapshotOf(screen, body)
+
+        // 5) Navigate: an explicit destination (unsaved-changes dialog) wins;
+        //    otherwise Save & Continue advances to the next config screen and
+        //    the FINAL config screen finishes with the existing close/saved UX.
+        const savedItem = configItems.value[activeItem.value]
+        if (navTo !== null && navTo !== undefined) {
+            activeItem.value = navTo
+            toast.success({
+                title: 'Section saved',
+                message: `"${name}" ${savedItem} configuration was saved.`,
+                timeout: 3000,
+            })
+            return true
+        }
+        const next = nextConfigIndex()
+        if (next >= 0) {
+            activeItem.value = next
+            toast.success({
+                title: 'Section saved',
+                message: `"${name}" ${savedItem} configuration was saved.`,
+                timeout: 3000,
+            })
+        } else {
+            const savedPolicy = saved?.policy
+            toast.success({
+                title: editing ? 'Policy updated' : 'Policy created',
+                message: `"${name}" was saved${savedPolicy?.status ? ` as ${savedPolicy.status}` : ''}.`,
+                timeout: 3000,
+            })
+            emit('saved', savedPolicy || null)
+            open.value = false // closes + resets via the open watcher
+        }
+        return true
+    } catch (err) {
+        // Stay on the current section with entered values intact and the same
+        // policyId — never advance or create another policy after a failure.
+        // The unsaved-changes dialog also stays open with its destination
+        // preserved, so the user can retry or cancel.
+        toast.error({
+            title: editing ? 'Update failed' : 'Create failed',
+            message: ttpErrorMessage(err, 'Failed to save the time tracking policy'),
+            timeout: 6000,
+        })
+        return false
+    } finally {
+        saving.value = false
+    }
 }
 
-// Discard: reset temporary configuration changes (listing/mock data untouched)
+// Discard: create -> reset to defaults; edit -> restore the SAVED policy values
 const discardConfig = () => {
-    resetConfig()
+    if (props.editingPolicy) {
+        const state = policyToWizardState(props.editingPolicy, defaultConfig())
+        policyName.value = state.name
+        Object.assign(config, state.config)
+        toast.info({ title: 'Changes discarded', message: 'Restored the saved policy configuration.', timeout: 2500 })
+    } else {
+        resetConfig()
+    }
+    // Discarded state == last saved state for every section => all clean.
+    refreshSectionSnapshots()
+}
+
+// ---- section navigation guard (unsaved changes) ----------------------------
+// The sidebar is the only path between configuration sections. A section is
+// DIRTY when its canonical payload differs from its last saved/hydrated
+// snapshot; navigating away from a DIRTY section opens the confirmation
+// dialog instead of switching immediately. The requested destination is
+// remembered until Save / Discard / Cancel resolves it.
+const pendingNav = ref(null)      // requested destination sidebar index
+const confirmNavOpen = ref(false)
+
+// Cancel and backdrop-close always clear the stored destination.
+watch(confirmNavOpen, (v) => { if (!v) pendingNav.value = null })
+
+const isCurrentSectionDirty = computed(() => {
+    const screen = activeScreen.value
+    if (!screen) return false
+    const saved = savedSnapshots[SECTION_KEY_BY_SCREEN[screen]]
+    if (saved === null || saved === undefined) return false // no snapshot yet => clean
+    return snapshotNow(screen) !== saved
+})
+
+const requestNavigate = (i) => {
+    if (i === activeItem.value) return // same item: nothing to guard
+    if (saving.value || confirmNavOpen.value) return // never navigate mid-save/dialog
+    if (!isCurrentSectionDirty.value) {
+        activeItem.value = i // CLEAN: navigate immediately, as before
+        return
+    }
+    pendingNav.value = i // DIRTY: remember where the user wanted to go
+    confirmNavOpen.value = true
+}
+
+const cancelPendingNav = () => {
+    confirmNavOpen.value = false // the watch above clears pendingNav
+}
+
+// Discard Changes: restore THIS section from its last saved snapshot (other
+// sections and the policy name are untouched), mark it clean, then continue
+// to the originally requested destination.
+const discardAndContinue = () => {
+    const screen = activeScreen.value
+    const dest = pendingNav.value
+    const saved = screen ? savedSnapshots[SECTION_KEY_BY_SCREEN[screen]] : null
+    if (saved !== null && saved !== undefined) {
+        const parsed = JSON.parse(saved) // { remote | web | regularisation (+ approval) }
+        for (const sectionPayload of Object.values(parsed)) {
+            for (const k of Object.keys(sectionPayload)) config[k] = sectionPayload[k]
+        }
+    }
+    confirmNavOpen.value = false // the watch above clears pendingNav
+    if (dest !== null && dest !== undefined) activeItem.value = dest
+}
+
+// Save & Continue: run the EXISTING section save for the current screen and
+// continue to the requested destination only on success. On failure
+// saveConfig() has toasted the error and this dialog stays open — entered
+// values and the DIRTY state are preserved and the destination is not lost.
+const saveAndContinue = async () => {
+    const dest = pendingNav.value
+    const ok = await saveConfig(dest)
+    if (ok) confirmNavOpen.value = false // the watch above clears pendingNav
 }
 </script>
