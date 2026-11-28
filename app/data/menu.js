@@ -16,6 +16,7 @@ export const employee_menu = () => {
                     icon: 'ion:person-outline',
                     children: [
                         { label: 'Attendance', path: '/employee/attendance', icon: 'ion:clock' },
+                        { label: 'Leave', path: '/employee/leave', icon: 'ion:calendar-outline' },
                         { label: 'Holidays', path: '/employee/holidays', icon: 'ion:calendar-outline' },
                         { label: 'Expenses & Travels', path: '/employee/expense', icon: 'ion:cash' },
                     ]
@@ -83,7 +84,7 @@ export const organization_menu = (org_id) => {
                     children: [
                         { label: 'Attendance Tracking', path: `/organization/${org_id}/attendance`, icon: 'ion:clock', permission: 'attendance.view' },
                         { label: 'Attendance Report', path: `/organization/${org_id}/attendance/report`, icon: 'ion:document-text-outline', permission: 'attendance.view' },
-                        { label: 'Approvals', path: `/organization/${org_id}/approvals/inbox`, icon: 'heroicons:check-circle' },
+                        { label: 'Approvals', path: `/organization/${org_id}/approvals/inbox?entity=REGULARISATION`, icon: 'heroicons:check-circle' },
                         { label: 'Regularise & Cancel Penalties', path: `/organization/${org_id}/attendance/regularise`, icon: 'ion:create-outline', permission: 'attendance_regularisation.manage' },
                         { label: 'Shifts/WeeklyOffs & Holidays', path: `/organization/${org_id}/attendance/shifts`, icon: 'ion:calendar-outline' },
                         { label: 'Overtime', path: `/organization/${org_id}/attendance/overtime`, icon: 'ion:time-outline' },
@@ -91,7 +92,22 @@ export const organization_menu = (org_id) => {
                         { label: 'Leave Types', path: `/organization/${org_id}/attendance/leave-types`, icon: 'ion:list-outline', permission: 'leave.manage' },
                         { label: 'Reports', path: `/organization/${org_id}/attendance/reports`, icon: 'ion:stats-chart-outline' },
                         { label: 'Settings', path: `/organization/${org_id}/attendance/settings`, icon: 'ion:cog-outline' },
-                        { label: 'Approval Flows', path: `/organization/${org_id}/settings/approval-flows`, icon: 'heroicons:cog-6-tooth' },
+                        {
+                            label: 'Approval Flows',
+                            path: `/organization/${org_id}/settings/approval-flows`,
+                            icon: 'heroicons:cog-6-tooth',
+                            children: [
+                                { label: 'Leave', path: `/organization/${org_id}/settings/approval-flows?type=LEAVE`, icon: 'ion:calendar-outline' },
+                                { label: 'Leave Encashment', path: `/organization/${org_id}/settings/approval-flows?type=LEAVE_ENCASHMENT`, icon: 'ion:cash-outline' },
+                                { label: 'Comp Offs', path: `/organization/${org_id}/settings/approval-flows?type=COMP_OFF`, icon: 'ion:swap-horizontal-outline' },
+                                { label: 'Regularization', path: `/organization/${org_id}/settings/approval-flows?type=REGULARISATION`, icon: 'ion:create-outline' },
+                                { label: 'WFH/OD', path: `/organization/${org_id}/settings/approval-flows?type=WFH_OD`, icon: 'ion:home-outline' },
+                                { label: 'Remote Clock In', path: `/organization/${org_id}/settings/approval-flows?type=REMOTE_CLOCK_IN`, icon: 'ion:location-outline' },
+                                { label: 'Partial Day', path: `/organization/${org_id}/settings/approval-flows?type=PARTIAL_DAY`, icon: 'ion:time-outline' },
+                                { label: 'Overtime', path: `/organization/${org_id}/settings/approval-flows?type=OVERTIME`, icon: 'ion:timer-outline' },
+                                { label: 'Shift & Weekly Off', path: `/organization/${org_id}/settings/approval-flows?type=SHIFT_WEEKLY_OFF`, icon: 'ion:calendar-number-outline' },
+                            ],
+                        },
                     ],
                 },
             ],

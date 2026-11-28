@@ -3,6 +3,7 @@ import axios from 'axios'
 
 export default defineNuxtPlugin(() => {
     const config = useRuntimeConfig()
+    const router = useRouter()
 
     const api = axios.create({
         baseURL: config.public.apiBase,
@@ -25,6 +26,12 @@ export default defineNuxtPlugin(() => {
     }
 
     api.interceptors.request.use((config) => {
+        if (process.client && !config.headers['x-org-id']) {
+            const organization = router.currentRoute.value?.params?.organization
+            if (typeof organization === 'string' && organization) {
+                config.headers['x-org-id'] = organization
+            }
+        }
         if (process.client && !config.headers.Authorization) {
             const cookies = document.cookie.split('; ')
             const portalScopeMatch = cookies.find(r => r.startsWith('PORTAL_SCOPE='))

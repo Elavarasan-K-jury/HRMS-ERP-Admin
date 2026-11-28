@@ -18,9 +18,10 @@ const props = defineProps({
 const emit = defineEmits(['change'])
 
 const tabs = [
-    { label: 'Attendance Logs', value: 'logs' },
+    { label: 'Attendance Log', value: 'logs' },
     { label: 'Calendar', value: 'calendar' },
     { label: 'Attendance Requests', value: 'requests' },
+    { label: 'Overtime Requests', value: 'overtime' },
 ]
 
 const onChange = (value) => {

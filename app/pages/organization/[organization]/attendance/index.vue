@@ -8,11 +8,20 @@
         <!-- Employee Attendance: reuses the existing Monthly Attendance Overview UI -->
         <AttendanceEmployeeAttendanceTab v-if="activeTab === 0" />
 
+        <!-- Penalization Policy -->
+        <AttendancePenalizationPolicyTab v-else-if="activeTab === 1" />
+
+        <!-- Penalization Policy Allocation -->
+        <AttendancePenalizationPolicyAllocationTab v-else-if="activeTab === 2" />
+
         <!-- Time Tracking Policy: master/detail listing wired to the Time Tracking Policy API -->
-        <AttendanceTimeTrackingPolicyTab v-else-if="activeTab === 1" />
+        <AttendanceTimeTrackingPolicyTab v-else-if="activeTab === 3" />
 
         <!-- Time Tracking Allocation: org-wide allocation list (Phase 3) -->
-        <AttendanceTimeTrackingAllocation v-else-if="activeTab === 2" />
+        <AttendanceTimeTrackingAllocation v-else-if="activeTab === 4" />
+
+        <!-- Biometric: device registration + manual biometric punches -->
+        <AttendanceBiometricTab v-else-if="activeTab === 5" />
     </div>
 </template>
 
@@ -20,8 +29,11 @@
 import { ref, watch, onMounted } from 'vue'
 
 import AttendanceEmployeeAttendanceTab from '~/components/attendance/EmployeeAttendanceTab.vue'
+import AttendancePenalizationPolicyTab from '~/components/attendance/PenalizationPolicyTab.vue'
+import AttendancePenalizationPolicyAllocationTab from '~/components/attendance/PenalizationPolicyAllocationTab.vue'
 import AttendanceTimeTrackingPolicyTab from '~/components/attendance/TimeTrackingPolicyTab.vue'
 import AttendanceTimeTrackingAllocation from '~/components/attendance/TimeTrackingAllocation.vue'
+import AttendanceBiometricTab from '~/components/attendance/BiometricTab.vue'
 
 definePageMeta({
     layout: 'organization',
@@ -33,14 +45,20 @@ const router = useRouter()
 
 const tabs = [
     { label: 'Employee Attendance', icon: 'ion:calendar-outline', testid: 'attendance-tab-employee' },
+    { label: 'Penalization Policy', icon: 'ion:warning-outline', testid: 'attendance-tab-penalization-policy' },
+    { label: 'Penalization Policy Allocation', icon: 'ion:shield-outline', testid: 'attendance-tab-penalization-allocation' },
     { label: 'Time Tracking Policy', icon: 'ion:time-outline', testid: 'attendance-tab-time-tracking-policy' },
     { label: 'Time Tracking Allocation', icon: 'ion:timer-outline', testid: 'attendance-tab-time-tracking-allocation' },
+    { label: 'Biometric', icon: 'ion:finger-print', testid: 'attendance-tab-biometric' },
 ]
 
 const validTabs = [
     'employee-attendance',
+    'penalization-policy',
+    'penalization-policy-allocation',
     'time-tracking-policy',
     'time-tracking-allocation',
+    'biometric',
 ]
 const tabIndexMap = Object.fromEntries(validTabs.map((t, i) => [t, i]))
 const indexToTab = [...validTabs]

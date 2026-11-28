@@ -63,8 +63,14 @@ export const useApprovalStore = defineStore('approval', {
         const params = { organization_id: this.organization_id }
         if (entityType) params.entity_type = entityType
         const { data } = await $api.get('/approval/flows', { params })
-        this.flows = data.flows || []
-        return this.flows
+        const fetched = data.flows || []
+        if (entityType) {
+          const rest = this.flows.filter((f) => f.entity_type !== entityType)
+          this.flows = [...rest, ...fetched]
+        } else {
+          this.flows = fetched
+        }
+        return fetched
       } catch (err) {
         this.error = err.message
         return []
@@ -176,8 +182,9 @@ export const useApprovalStore = defineStore('approval', {
         }
         return data
       } catch (err) {
-        this.error = err.message
-        return { success: false, message: err.message }
+        const message = err?.response?.data?.message || err?.response?.data?.error || err.message
+        this.error = message
+        return { success: false, message }
       } finally {
         this.loading = false
       }
@@ -198,8 +205,9 @@ export const useApprovalStore = defineStore('approval', {
         }
         return data
       } catch (err) {
-        this.error = err.message
-        return { success: false, message: err.message }
+        const message = err?.response?.data?.message || err?.response?.data?.error || err.message
+        this.error = message
+        return { success: false, message }
       } finally {
         this.loading = false
       }
@@ -224,8 +232,9 @@ export const useApprovalStore = defineStore('approval', {
         }
         return data
       } catch (err) {
-        this.error = err.message
-        return { success: false, message: err.message }
+        const message = err?.response?.data?.message || err?.response?.data?.error || err.message
+        this.error = message
+        return { success: false, message }
       } finally {
         this.loading = false
       }

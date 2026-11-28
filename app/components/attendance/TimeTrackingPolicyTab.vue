@@ -191,6 +191,10 @@
             </div>
         </div>
 
+        <!-- Read-only full policy details (View action) -->
+        <AttendanceTimeTrackingPolicyView v-model="viewOpen" :policy="viewPolicy"
+            :employee-count="viewPolicy ? (counts[viewPolicy.id] ?? 0) : 0" />
+
         <!-- Add / Edit Time Tracking Policy wizard (wired to the policy API) -->
         <AttendanceTimeTrackingPolicyWizard v-model="wizardOpen" :editing-policy="editTarget" @saved="onSaved" />
 
@@ -227,6 +231,8 @@ const selectedId = ref(null)
 const detailTab = ref(0)
 const actionMenuOpen = ref(false)
 const wizardOpen = ref(false)
+const viewOpen = ref(false)
+const viewPolicy = ref(null) // policy shown in the read-only details modal
 const editTarget = ref(null) // policy being edited (null = create)
 const confirmOpen = ref(false)
 const archiving = ref(false)
@@ -325,7 +331,8 @@ const runAction = async (action) => {
 
     try {
         if (action === 'View') {
-            detailTab.value = 0
+            viewPolicy.value = policy
+            viewOpen.value = true
             return
         }
 

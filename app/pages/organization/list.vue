@@ -1,20 +1,25 @@
 <template>
-    <div class="p-2 h-[calc(100vh-4rem)] overflow-y-scroll flex flex-col gap-2">
-        <div
-            class="rounded-lg p-5 bg-white/10 border h-16 border-white/15 backdrop-blur-xl shadow-lg flex items-center justify-between">
-            <h2 class="text-lg font-semibold uppercase text-white/90">{{ totalOrganizations }}
-                Organization<span>(s)</span></h2>
-            <div class="flex items-center gap-2">
-                <UiSearch :color="search ? '#4aff7a' : '#fff'" v-model="search" :suggestions="results"
+    <div class="org-list-page">
+    <div class="p-4 md:p-6 min-h-[calc(100vh-4rem)] flex flex-col gap-4">
+        <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+                <p class="text-xs uppercase tracking-[0.28em] text-white/40 font-semibold">HRMS</p>
+                <h1 class="text-2xl md:text-3xl font-semibold text-white">Organizations</h1>
+                <p class="text-xs text-white/55 mt-1">{{ totalOrganizations }} organization<span v-if="totalOrganizations !== 1">s</span> in your workspace</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <UiSearch :color="search ? '#7bbcff' : '#fff'" v-model="search" :suggestions="results"
                     :loading="loading" @search="fetchResults" @select="goTo" />
-                <UiButton @click="openOrganizationModal" color="#4aff7a" text="Add Organization"
+                <UiButton @click="openOrganizationModal" color="#5b4bb5" text="Add Organization"
                     prepend-icon="ion:add-circle" />
                 <UiButton @click="fetchOrganizations" color="#fff" text="Reload" prepend-icon="ion:refresh" />
             </div>
         </div>
-        <OrganizationDataTable :items="organizations" :loading="loading" :total="organizationStore.meta.total"
-            :page="organizationStore.meta.page" :total-pages="organizationStore.meta.totalPages" @refresh="refresh"
-            @next="next" @prev="prev" @edit="edit" @delete="del" />
+        <div class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl shadow-[0_18px_60px_rgba(0,0,0,0.35)] overflow-hidden">
+            <OrganizationDataTable :items="organizations" :loading="loading" :total="organizationStore.meta.total"
+                :page="organizationStore.meta.page" :total-pages="organizationStore.meta.totalPages" @refresh="refresh"
+                @next="next" @prev="prev" @edit="edit" @delete="del" />
+        </div>
     </div>
     <UiSidebarModal v-model="open" title="Add New Organization">
         <template #default>
@@ -211,6 +216,7 @@
             <UiButton @click="confirmDelete" color="#750d0d" text="Delete Organization" prepend-icon="ion:trash" />
         </template>
     </UiModal>
+    </div>
 </template>
 
 

@@ -3,6 +3,19 @@ import { nextTick } from 'vue'
 import { useThemeStore } from '../shared/theme.store'
 import { getMenu } from '../../data/menu'
 
+/**
+ * Human-readable auth error. Raw gateway errors look like
+ * "14 UNAVAILABLE: No connection established..." — show something actionable
+ * instead (server down / network issues are 5xx or no response at all).
+ */
+function friendlyAuthError(err) {
+    if (!err?.response) return 'Cannot reach the server. Please check your connection and try again.'
+    const status = err.response.status
+    if (status >= 500) return `Authentication service is unavailable (HTTP ${status}). Please try again later.`
+    const raw = err.response?.data?.error || err.response?.data?.message
+    return raw?.split(':')?.[1]?.trim() || raw || err.message || 'Login request failed'
+}
+
 export const useAuthStore = defineStore('Auth', {
     state: () => ({
         username: null,
@@ -176,15 +189,15 @@ export const useAuthStore = defineStore('Auth', {
                         return data
                     }
                 } catch (empErr) {
-                    const errMsg = empErr?.response?.data?.error?.split(':')?.[1] || empErr.message
-                    toast.error({ title: 'Error!', message: errMsg, timeout: 1500 })
+                    const errMsg = friendlyAuthError(empErr)
+                    toast.error({ title: 'Error!', message: errMsg, timeout: 3000 })
                     return { success: false, message: 'Login request failed' }
                 }
 
                 return { success: false, message: 'Login request failed' }
             } catch (err) {
                 console.error('[Auth] Login error:', err)
-                toast.error({ title: 'Error!', message: err?.response?.data?.error?.split(':')?.[1] || err.message, timeout: 1500 })
+                toast.error({ title: 'Error!', message: friendlyAuthError(err), timeout: 3000 })
                 return { success: false, message: 'Login request failed' }
             } finally {
                 this.loading = false
@@ -281,7 +294,7 @@ export const useAuthStore = defineStore('Auth', {
                 return data
             } catch (err) {
                 console.error('[Auth] Verify error:', err)
-                toast.error({ title: 'Error!', message: err.message, timeout: 1500 })
+                toast.error({ title: 'Error!', message: friendlyAuthError(err), timeout: 3000 })
                 return { success: false, message: 'Verification failed' }
             } finally {
                 this.loading = false
@@ -337,7 +350,7 @@ export const useAuthStore = defineStore('Auth', {
                 if (this.refreshToken) {
                     return this.refresh_token()
                 } else {
-                    toast.error({ title: 'Error!', message: err.message, timeout: 1500 })
+                    toast.error({ title: 'Error!', message: friendlyAuthError(err), timeout: 3000 })
                     this.clearToken()
                 }
                 if (process.client && window.location.pathname !== '/login') {

@@ -75,18 +75,14 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useEmployeeAttendanceStore as useClockAttendanceStore } from '../../stores/organization/attendance.store'
 
 const props = defineProps({
-    mock: {
+    remoteFlags: {
         type: Object,
-        default: () => ({
-            sinceLastLogin: '0h 17m',
-            effectiveHours: '4h 14m',
-            grossHours: '5h 08m'
-        })
-    }
+        default: () => ({ workFromHome: false, onDuty: false }),
+    },
 })
 
 const emit = defineEmits(['quick-action', 'clock-out', 'clock-in'])
@@ -96,6 +92,7 @@ const clockStore = useClockAttendanceStore()
 const pad = (n) => String(n).padStart(2, '0')
 
 const now = ref(new Date())
+const punchFetchedAt = ref(0)
 let timer = null
 
 const timeLabel = computed(() => {
@@ -122,43 +119,52 @@ const formatHoursDuration = (hours) => {
     return `${h}h ${String(m).padStart(2, '0')}m`
 }
 
-const effectiveLabel = computed(() => {
-    const live = clockStore.effectiveTime
-    if (live != null && !Number.isNaN(Number(live)) && Number(live) > 0) {
-        return formatHoursDuration(live)
-    }
-    return props.mock?.effectiveHours || '0h 00m'
-})
-
-const grossLabel = computed(() => {
-    const live = clockStore.grossTime
-    if (live != null && !Number.isNaN(Number(live)) && Number(live) > 0) {
-        return formatHoursDuration(live)
-    }
-    return props.mock?.grossHours || '0h 00m'
-})
-
 const isClockedOut = computed(() => {
     const att = clockStore.todayAttendance
     if (!att || !att.check_in) return true
     if (att.check_in && !att.check_out) return false
     return true
 })
-
+const isClockedIn = computed(() => !isClockedOut.value)
 const buttonLoading = computed(() => clockStore.buttonLoading)
 
-const sinceLastLoginLabel = computed(() => {
-    // Before clock-in: no attendance duration yet — show placeholder, not mock time
-    if (isClockedOut.value && !clockStore.todayAttendance?.check_in) {
-        return '—'
+// Effective hours are authoritative from the backend (built from real punches).
+const effectiveLabel = computed(() => formatHoursDuration(clockStore.effectiveTime))
+
+// Gross hours tick live only while a session is open. Gross must never be < effective.
+const grossLabel = computed(() => {
+    const base = Number(clockStore.grossTime) || 0
+    const effective = Number(clockStore.effectiveTime) || 0
+    let gross = base
+    if (isClockedIn.value && punchFetchedAt.value) {
+        const elapsed = (now.value.getTime() - punchFetchedAt.value) / 3600000
+        gross = base + Math.max(0, elapsed)
     }
-    return props.mock?.sinceLastLogin || '—'
+    return formatHoursDuration(Math.max(gross, effective))
 })
 
-const quickActions = [
-    { id: 'wfh', label: 'Work From Home', icon: 'lucide:house', testId: 'action-wfh' },
-    { id: 'policy', label: 'Attendance Policy', icon: 'lucide:book-open', testId: 'action-policy' },
-]
+const sinceLastLoginLabel = computed(() => {
+    const inAt = clockStore.todayCheckInAt
+    if (!inAt) return '—'
+    const start = new Date(inAt).getTime()
+    if (Number.isNaN(start)) return '—'
+    const end = isClockedIn.value
+        ? now.value.getTime()
+        : (clockStore.todayCheckOutAt ? new Date(clockStore.todayCheckOutAt).getTime() : start)
+    if (Number.isNaN(end)) return '—'
+    return formatHoursDuration(Math.max(0, end - start) / 3600000)
+})
+
+const quickActions = computed(() => [
+    ...(props.remoteFlags?.workFromHome
+        ? [{ id: 'wfh', label: 'Work From Home', icon: 'lucide:house', testId: 'action-wfh' }]
+        : []),
+    ...(props.remoteFlags?.onDuty
+        ? [{ id: 'on-duty', label: 'On Duty', icon: 'lucide:briefcase', testId: 'action-on-duty' }]
+        : []),
+    { id: 'partial-day', label: 'Partial Day Request', icon: 'lucide:calendar-clock', testId: 'action-partial-day' },
+    { id: 'attendance-policy', label: 'Attendance Policy', icon: 'lucide:shield-check', testId: 'action-attendance-policy' },
+])
 
 const onClockToggle = async () => {
     if (buttonLoading.value) return
@@ -174,6 +180,10 @@ const onClockToggle = async () => {
 const onQuickAction = (action) => {
     emit('quick-action', action.id)
 }
+
+watch(() => clockStore.todayAttendance, () => {
+    punchFetchedAt.value = Date.now()
+}, { immediate: true })
 
 onMounted(async () => {
     timer = setInterval(() => {
