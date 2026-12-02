@@ -33,7 +33,7 @@
 
         <footer class="flex justify-end gap-3 px-5 py-4 border-t border-white/10 bg-[rgba(20,20,30,0.6)] rounded-b-2xl">
           <button type="button" class="px-4 py-2 rounded-lg border border-white/20 bg-white/10 text-sm font-medium text-white/90 hover:bg-white/15 transition-colors" @click="requestClose">Cancel</button>
-          <button type="button" class="px-4 py-2 rounded-lg bg-[#5b4bb5] text-sm font-semibold text-white hover:brightness-110 transition disabled:opacity-40 disabled:cursor-not-allowed" :disabled="!selected.length" @click="onContinue">Continue</button>
+          <button type="button" class="px-4 py-2 rounded-lg bg-[#5b4bb5] text-sm font-semibold text-white hover:brightness-110 transition disabled:opacity-40 disabled:cursor-not-allowed" :disabled="!selected.length || submitting" @click="onContinue">{{ submitting ? 'Creating...' : 'Continue' }}</button>
         </footer>
       </div>
     </div>
@@ -49,6 +49,7 @@ const props = defineProps({
   modelValue: { type: Boolean, required: true },
   initialSelected: { type: Array, default: () => [] },
   disabledIds: { type: Array, default: () => [] },
+  submitting: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:modelValue', 'continue'])
 
@@ -92,11 +93,13 @@ function hasChanges() {
   return a !== b
 }
 function requestClose() {
+  if (props.submitting) return
   if (hasChanges() && !window.confirm('Discard changes?')) return
   emit('update:modelValue', false)
 }
 function onBackdrop() { requestClose() }
 function onContinue() {
+  if (props.submitting) return
   if (!selected.value.length) { error.value = 'Select at least one reason to continue.'; return }
   const ordered = reasons.map(r => r.id).filter(id => selected.value.includes(id))
   emit('continue', ordered)

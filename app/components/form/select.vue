@@ -14,15 +14,15 @@
             <div class="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
                 <template v-if="multiple && innerValue.length">
                     <span v-for="(val, i) in innerValue" :key="i"
-                        class="px-2 py-0.5 bg-white/10 rounded-lg text-xs flex items-center gap-1">
-                        {{ labelOf(val) }}
-                        <button type="button" class="text-white/70 hover:text-white" @click.stop="handleRemove(val)">
+                        class="px-2 py-0.5 bg-white/10 rounded-lg text-xs flex items-center gap-1 max-w-full min-w-0">
+                        <span class="truncate max-w-[140px]" :title="labelOf(val)">{{ labelOf(val) }}</span>
+                        <button type="button" class="text-white/70 hover:text-white shrink-0" @click.stop="handleRemove(val)">
                             <Icon name="lucide:x" class="w-3 h-3" />
                         </button>
                     </span>
                 </template>
 
-                <span v-else-if="!multiple && innerValue" class="truncate opacity-95">
+                <span v-else-if="!multiple && innerValue" class="truncate opacity-95" :title="labelOf(innerValue)">
                     {{ labelOf(innerValue) }}
                 </span>
 

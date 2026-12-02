@@ -94,6 +94,9 @@
             @click.self="showRegulariseModal = false">
             <div class="bg-gray-900 border border-white/15 rounded-xl w-full max-w-md p-6 shadow-2xl">
                 <h3 class="text-lg font-semibold text-white/90 mb-4">Regularise Attendance</h3>
+                <div v-if="regStore.usage.remaining === 0" class="mb-4 p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-red-300 text-sm">
+                    {{ regStore.usage.max }} regularization(s) already done for this month. You cannot submit more this month.
+                </div>
 
                 <div class="space-y-4">
                     <div class="text-xs text-white/50">
@@ -136,8 +139,8 @@
                         class="px-4 py-2 text-xs rounded-lg border border-white/15 text-white/60 hover:bg-white/10 transition">
                         Cancel
                     </button>
-                    <button @click="submitRegularise" :disabled="regulariseSubmitting || !regulariseForm.note"
-                        class="px-4 py-2 text-xs rounded-lg bg-blue-600 text-white hover:bg-blue-500 transition disabled:opacity-50">
+                    <button @click="submitRegularise" :disabled="regulariseSubmitting || !regulariseForm.note || regStore.usage.remaining === 0"
+                        class="px-4 py-2 text-xs font-medium rounded-lg bg-blue-500/80 text-white hover:bg-blue-500 disabled:opacity-40 transition">
                         {{ regulariseSubmitting ? 'Submitting...' : 'Submit Request' }}
                     </button>
                 </div>
@@ -151,9 +154,13 @@ import { computed, reactive, ref, onMounted, watch } from 'vue'
 import { useAttendanceStore } from '~/stores/organization/orgAttendance.store'
 import { useAttendanceRegularisationStore } from '~/stores/organization/attendanceRegularisation.store'
 import { useAuthStore } from '~/stores/shared/auth.store'
+import { useEmployeesStore } from '~/stores/organization/employee.store'
 
 const store = useAttendanceStore()
 const regStore = useAttendanceRegularisationStore()
+const employeesStore = useEmployeesStore()
+const auth = useAuthStore()
+const employeeDeptMap = ref({})
 
 const loading = computed(() => store.loading)
 const stats = computed(() => store.stats)
@@ -236,6 +243,27 @@ watch(
     }
 )
 
+async function loadEmployeeDepartments() {
+  if (!auth.organization) return
+  try {
+    employeesStore.organization_id = auth.organization
+    employeesStore.page = 1
+    employeesStore.limit = 500
+    employeesStore.search = ''
+    employeesStore.department_id = null
+    await employeesStore.fetchEmployees()
+    const map = {}
+    for (const e of employeesStore.employees || []) {
+      const dept = e.department_name || e.departments?.[0]?.department?.name || ''
+      const sub = e.sub_department_name || ''
+      map[e.id] = { dept, sub }
+    }
+    employeeDeptMap.value = map
+  } catch (e) { console.error('[employee-attendance] loadEmployeeDepartments', e) }
+}
+onMounted(loadEmployeeDepartments)
+watch(() => auth.organization, (v) => { if (v) loadEmployeeDepartments() })
+
 /**
  * Expansion state
  * - expandedDays: per day (date string)
@@ -269,12 +297,14 @@ const employeeOptions = computed(() => {
     allAttendanceRows.value.forEach(a => { const id = a.employee_id; if (id && !m.has(id)) m.set(id, { value: id, label: `${a.employee?.first_name || ''} ${a.employee?.last_name || ''}`.trim() || a.employee?.email || id }) })
     return [{ value: 'all', label: 'All Employees' }, ...[...m.values()].sort((a,b)=>a.label.localeCompare(b.label))]
 })
+const deptFor = (att) => att.employee?.department_name || att.employee?.department?.name || att.department_name || employeeDeptMap.value[att.employee_id]?.dept || ''
+const subDeptFor = (att) => att.employee?.sub_department_name || att.employee?.subDepartment?.name || att.sub_department_name || employeeDeptMap.value[att.employee_id]?.sub || ''
 const departmentOptions = computed(() => {
-    const s = new Set(allAttendanceRows.value.map(a => a.employee?.department_name || a.employee?.department?.name || a.department_name).filter(Boolean))
+    const s = new Set(allAttendanceRows.value.map(a => deptFor(a)).filter(Boolean))
     return [{ value: 'all', label: 'All Departments' }, ...[...s].sort().map(v => ({ value: v, label: v }))]
 })
 const subDepartmentOptions = computed(() => {
-    const s = new Set(allAttendanceRows.value.map(a => a.employee?.sub_department_name || a.employee?.subDepartment?.name || a.sub_department_name).filter(Boolean))
+    const s = new Set(allAttendanceRows.value.map(a => subDeptFor(a)).filter(Boolean))
     return [{ value: 'all', label: 'All Sub Departments' }, ...[...s].sort().map(v => ({ value: v, label: v }))]
 })
 const hasSubDepartments = computed(() => subDepartmentOptions.value.length > 1)
@@ -297,8 +327,8 @@ const filteredRows = computed(() => {
         if (filterEndDate.value && day.date > filterEndDate.value) return []
         return (day.attendance || []).filter(att => {
             if (filterEmployee.value !== 'all' && att.employee_id !== filterEmployee.value) return false
-            const dept = att.employee?.department_name || att.employee?.department?.name || att.department_name || ''
-            const sub = att.employee?.sub_department_name || att.employee?.subDepartment?.name || att.sub_department_name || ''
+            const dept = deptFor(att)
+            const sub = subDeptFor(att)
             if (filterDepartment.value !== 'all' && dept !== filterDepartment.value) return false
             if (filterSubDepartment.value !== 'all' && sub !== filterSubDepartment.value) return false
             const p = penaltyValue(att)
@@ -308,8 +338,8 @@ const filteredRows = computed(() => {
         }).map(att => ({
             ...att,
             _date: day.date,
-            _dept: att.employee?.department_name || att.employee?.department?.name || att.department_name || '—',
-            _subDept: att.employee?.sub_department_name || att.employee?.subDepartment?.name || att.sub_department_name || '—',
+            _dept: deptFor(att) || '—',
+            _subDept: subDeptFor(att) || '—',
         }))
     }).sort((a,b) => (b._date || '').localeCompare(a._date || ''))
 })
@@ -355,7 +385,7 @@ const fetchAttendancePolicy = async () => {
     }
 }
 
-const openRegulariseModal = (att, date) => {
+const openRegulariseModal = async (att, date) => {
     regulariseTarget.value = { employeeName: att.employee_name || att.employee_id, date }
     regulariseForm.attendance_id = att.id || ''
     regulariseForm.date = date
@@ -363,15 +393,24 @@ const openRegulariseModal = (att, date) => {
     regulariseForm.requested_in_time = ''
     regulariseForm.requested_out_time = ''
     regulariseForm.note = ''
+    await regStore.fetchUsage({ month: date?.slice(0,7) }).catch(()=>{})
     showRegulariseModal.value = true
 }
 
+const toast = useToast()
 const submitRegularise = async () => {
+    if (regStore.usage.remaining === 0) {
+        toast?.error?.({ title: `${regStore.usage.max} regularization(s) already done for this month`, timeout: 3000 })
+        return
+    }
     regulariseSubmitting.value = true
     try {
         const result = await regStore.submitRegularisation({ ...regulariseForm })
         if (result.success) {
             showRegulariseModal.value = false
+            toast?.success?.({ title: 'Regularization request submitted', timeout: 2500 })
+        } else {
+            toast?.error?.({ title: result.error || 'Failed to submit regularization', timeout: 3500 })
         }
     } finally {
         regulariseSubmitting.value = false
@@ -508,6 +547,7 @@ onMounted(async () => {
     await Promise.all([
         y && m ? store.fetchMonthlyAttendance(`${y}-${m}`) : Promise.resolve(),
         fetchAttendancePolicy(),
+        regStore.fetchUsage({ month: `${y}-${String(m).padStart(2,'0')}` }).catch(()=>{}),
     ])
 });
 </script>

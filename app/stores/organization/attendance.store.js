@@ -50,10 +50,27 @@ function shiftStartSeconds(value) {
     return iso ? Number(iso[1]) : 0
 }
 
-/** Keka-style lateness: H:MM:SS late (e.g. 0:24:52 late). */
+/** Lateness display: H:MM:SS late (e.g. 0:28:42 late). */
 function formatLateDuration(totalSeconds) {
-    const s = Math.max(0, Math.floor(totalSeconds))
-    return `${Math.floor(s / 3600)}:${pad2(Math.floor((s % 3600) / 60))}:${pad2(s % 60)} late`
+    const s = Math.max(0, Math.floor(Number(totalSeconds) || 0))
+    const h = Math.floor(s / 3600)
+    const m = Math.floor((s % 3600) / 60)
+    const sec = s % 60
+    return `${h}:${pad2(m)}:${pad2(sec)} late`
+}
+
+function shiftStartMsOnDate(shift, dateObj) {
+    if (!shift?.start_time || !dateObj) return null
+    const raw = String(shift.start_time)
+    const hm = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/)
+    if (hm) {
+        const d = new Date(dateObj); d.setHours(Number(hm[1]), Number(hm[2]), Number(hm[3] || 0), 0); return d.getTime()
+    }
+    const t = new Date(raw).getTime()
+    if (Number.isNaN(t)) return null
+    // If shift start is an epoch, align its time-of-day to the attendance date in local time
+    const src = new Date(t)
+    const d = new Date(dateObj); d.setHours(src.getHours(), src.getMinutes(), src.getSeconds(), 0); return d.getTime()
 }
 
 function formatClock(value) {
@@ -321,17 +338,18 @@ export const useEmployeeAttendanceStore = defineStore('employeeAttendance', {
                         arrival = { kind: 'none', label: '—' }
                     } else if (lateMinutes > 0) {
                         const firstIn = punches.find((p) => normalizeLogType(p.type) === 'CLOCK_IN')
-                        const inSeconds = firstIn ? new Date(firstIn.created_at).getUTCSeconds() : 0
+                        const actualInMs = firstIn ? new Date(firstIn.created_at).getTime() : parseStamp(rec?.check_in)
                         const assignment = assignmentForDate(d, shiftAssignments)
                         const shift = assignment?.shift
-                        const startSeconds = shift && !isFlexibleShift(shift)
-                            ? shiftStartSeconds(shift.start_time)
-                            : 0
-                        // UTC offsets are whole minutes, so the seconds component
-                        // survives timezone conversion; backend minutes are floored.
+                        const startMs = shift && !isFlexibleShift(shift) ? shiftStartMsOnDate(shift, d) : null
+                        let lateSeconds = lateMinutes * 60
+                        if (actualInMs != null && startMs != null) {
+                            const delta = Math.floor((actualInMs - startMs) / 1000)
+                            if (delta > 0) lateSeconds = delta
+                        }
                         arrival = {
                             kind: 'late',
-                            label: formatLateDuration(lateMinutes * 60 + inSeconds - startSeconds),
+                            label: formatLateDuration(lateSeconds),
                         }
                     } else if (hasPunch) {
                         arrival = { kind: 'ontime', label: 'On time' }

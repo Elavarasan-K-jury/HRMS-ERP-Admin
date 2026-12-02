@@ -16,12 +16,9 @@
 
     <div class="border-t border-white/10 my-1"></div>
 
-    <!-- General Tracking Policy -->
+    <!-- Policy list -->
     <div class="flex flex-col gap-3">
-
-
       <div class="grid grid-cols-1 lg:grid-cols-[22%_minmax(0,1fr)_22%] gap-3 items-start">
-        <!-- Column 1: Policy list -->
         <div class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
           <div class="p-3 border-b border-white/10">
             <FormInput v-model="generalSearch" placeholder="Search policies..." size="sm" color="#fff" prepend-icon="lucide:search" clearable />
@@ -29,7 +26,7 @@
           <div class="p-2 flex flex-col gap-1">
             <button
               v-for="p in filteredGeneralPolicies"
-              :key="'g-'+p.id"
+              :key="p.id"
               type="button"
               class="w-full text-left px-3 py-2.5 rounded-lg border-l-2 transition-colors"
               :class="selectedGeneralId===p.id ? 'bg-white/10 border-l-[#7bbcff]' : 'border-l-transparent hover:bg-white/5'"
@@ -37,19 +34,19 @@
             >
               <div class="flex items-center justify-between gap-2">
                 <span class="text-sm font-medium text-white/90 truncate">{{ p.name }}</span>
-                <span v-if="p.is_default || p.id===defaultGeneralId" class="shrink-0 rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-emerald-200">DEFAULT</span>
+                <span v-if="p.is_default" class="shrink-0 rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-emerald-200">DEFAULT</span>
               </div>
               <div class="text-[11px] text-white/45 mt-0.5">{{ p.employeeCount ?? 0 }} employees</div>
             </button>
-            <div v-if="!filteredGeneralPolicies.length" class="px-3 py-4 text-xs text-white/45">No policies found.</div>
+            <div v-if="!filteredGeneralPolicies.length" class="px-3 py-4 text-xs text-white/45">No policies found. Create a penalization policy.</div>
           </div>
         </div>
 
         <!-- Column 2: Summary / Employees -->
         <div class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
           <div class="px-4 pt-4 pb-3 border-b border-white/10">
-            <p class="text-xs uppercase tracking-[0.24em] text-white/50 font-semibold">General Tracking Policy</p>
-            <h3 class="text-lg font-semibold text-white mt-1">{{ selectedGeneralPolicy?.name || 'General Tracking Policy' }}</h3>
+            <p class="text-xs uppercase tracking-[0.24em] text-white/50 font-semibold">Penalization Policy</p>
+            <h3 class="text-lg font-semibold text-white mt-1">{{ selectedGeneralPolicy?.name || 'Select a policy' }}</h3>
           </div>
           <div class="px-4 pt-3 border-b border-white/10">
             <div class="flex gap-4">
@@ -142,6 +139,7 @@
       v-model="showReasonModal"
       :initial-selected="draft.reasons"
       :disabled-ids="disabledReasonIds"
+      :submitting="creatingPolicy"
       @continue="onReasonsContinue"
     />
 
@@ -156,9 +154,9 @@ import PenalizationReasonModal from './PenalizationReasonModal.vue'
 import PenalizationPolicyView from './PenalizationPolicyView.vue'
 import { useEmployeesStore } from '~/stores/organization/employee.store'
 import { useAuthStore } from '~/stores/shared/auth.store'
+import { usePenalizationPolicyStore } from '~/stores/organization/penalizationPolicy.store'
 
 const showReasonModal = ref(false)
-const policies = ref([])
 const draft = ref({ id: null, name: 'Penalization Policy', reasons: [], rules: {}, effectiveFrom: new Date().toISOString().slice(0,10), deductionMode:'LOSS_OF_PAY', bufferDays:3, status:'Active' })
 const selectedGeneralId = ref(null)
 const generalTab = ref('summary')
@@ -168,7 +166,9 @@ const showPolicyView = ref(false)
 const viewPolicyId = ref('')
 const viewStartEdit = ref(false)
 const employeesStore = useEmployeesStore()
+const policyStore = usePenalizationPolicyStore()
 const auth = useAuthStore()
+const toast = useToast()
 const loadingEmployees = ref(false)
 
 const reasonTitle = (id) => PENALIZATION_REASONS.find(r => r.id === id)?.title || id
@@ -185,21 +185,17 @@ const defaultRulesFor = (reasons=[]) => {
 }
 const disabledReasonIds = computed(() => [])
 const generalPolicies = computed(() => {
-  const seed = {
-    id:'default-general-tracking', name:'General Tracking Policy', status:'Active', is_default:true, employeeCount:0,
-    effectiveFrom:'2025-11-12', deductionMode:'LOSS_OF_PAY', bufferDays:3,
-    reasons:['NO_ATTENDANCE','LATE_ARRIVAL','EARLY_LEAVING','WORK_HOURS_SHORTAGE','MISSING_ATTENDANCE_LOGS'],
-    rules: {
-      NO_ATTENDANCE: defaultNA(),
-      LATE_ARRIVAL: { enabled:false },
-      EARLY_LEAVING: { enabled:false },
-      WORK_HOURS_SHORTAGE: defaultWH(),
-      MISSING_ATTENDANCE_LOGS: { enabled:false },
-    },
-    employees:[]
-  }
-  const list = policies.value.length ? policies.value : [seed]
-  return list.map((p, i) => ({ ...seed, ...p, is_default: p.is_default ?? i === 0, employeeCount: p.employeeCount ?? p.employees?.length ?? 0, reasons: p.reasons?.length ? p.reasons : seed.reasons, rules: { ...seed.rules, ...(p.rules||{}) } }))
+  const seen = new Set()
+  return (policyStore.policies || [])
+    .filter(p => p && p.id && !seen.has(p.id) && seen.add(p.id))
+    .map((p) => ({
+      ...p,
+      status: p.status || 'ACTIVE',
+      is_default: !!p.is_default,
+      employeeCount: p.employeeCount ?? p.employees?.length ?? 0,
+      reasons: Array.isArray(p.reasons) ? p.reasons : [],
+      rules: p.rules && typeof p.rules === 'object' ? p.rules : {},
+    }))
 })
 const defaultGeneralId = computed(() => generalPolicies.value.find(p => p.is_default)?.id || generalPolicies.value[0]?.id)
 const filteredGeneralPolicies = computed(() => {
@@ -209,9 +205,11 @@ const filteredGeneralPolicies = computed(() => {
 })
 const selectedGeneralPolicy = computed(() => generalPolicies.value.find(p => p.id === selectedGeneralId.value) || generalPolicies.value[0] || null)
 const normalizeEmployee = (e) => {
-  const name = [e.first_name, e.last_name].filter(Boolean).join(' ').trim() || e.display_name || e.name || '—'
-  const dept = e.employee_department?.[0]?.department?.name || e.department?.name || e.department_name || e.department || '—'
-  const reporting = e.employee_department?.[0]?.reporting_to ? [e.employee_department[0].reporting_to.first_name, e.employee_department[0].reporting_to.last_name].filter(Boolean).join(' ').trim() : (e.reporting_to_name || e.reportingTo || '—')
+  const name = [e.first_name, e.last_name].filter(Boolean).join(' ').trim() || e.display_name || e.full_name || e.name || '—'
+  const dept = e.department_name || e.departments?.[0]?.department?.name || e.employee_department?.[0]?.department?.name || e.department?.name || '—'
+  const reporting = e.reporting_manager?.full_name
+    || (e.employee_department?.[0]?.reporting_to ? [e.employee_department[0].reporting_to.first_name, e.employee_department[0].reporting_to.last_name].filter(Boolean).join(' ').trim() : '')
+    || e.reporting_to_name || e.reportingTo || '—'
   const location = e.location?.name || e.location_name || e.location || e.branch?.name || e.branch_name || '—'
   return {
     id: e.id || e._id || e.employee_id,
@@ -223,34 +221,68 @@ const normalizeEmployee = (e) => {
     location: location || '—',
   }
 }
-const policyEmployees = computed(() => {
-  const assigned = selectedGeneralPolicy.value?.employees
-  if (Array.isArray(assigned) && assigned.length) return assigned.map(normalizeEmployee)
-  // default: show all org employees until explicit assignment backend exists
-  if (selectedGeneralPolicy.value?.is_default) return (employeesStore.employees || []).map(normalizeEmployee)
-  return []
-})
+const policyEmployeesData = ref([])
+const policyEmployees = computed(() => policyEmployeesData.value)
 const filteredPolicyEmployees = computed(() => {
   const q = employeeSearch.value.trim().toLowerCase()
   if (!q) return policyEmployees.value
   return policyEmployees.value.filter(e => [e.name, e.employeeNumber, e.jobTitle, e.reportingTo, e.department, e.location].filter(Boolean).join(' ').toLowerCase().includes(q))
 })
 
+async function loadPolicyEmployees() {
+  const p = selectedGeneralPolicy.value
+  if (!p?.id) { policyEmployeesData.value = []; return }
+  loadingEmployees.value = true
+  try {
+    const { $api } = useNuxtApp()
+    const params = { page: 1, limit: 200 }
+    if (!p.is_default) params.policy_id = p.id
+    const { data } = await $api.get('/penalization-policies/assignments', { params })
+    let rows = data?.rows || []
+    if (p.is_default) rows = rows.filter(r => !r.policy_id) // default applies to employees without explicit assignment
+    policyEmployeesData.value = rows.map(r => normalizeEmployee({
+      id: r.employee_id, employee_id: r.employee_id, first_name: r.employee_name, display_name: r.employee_name, full_name: r.employee_name,
+      employee_code: r.employee_number, job_title: r.designation, reporting_to_name: r.reporting_to, department_name: r.department, location_name: r.location,
+    }))
+    if (p) p.employeeCount = Number(p.is_default ? policyEmployeesData.value.length : (data?.total ?? policyEmployeesData.value.length))
+  } catch (e) {
+    console.error('[penalization-policy] loadPolicyEmployees', e)
+    policyEmployeesData.value = []
+  } finally { loadingEmployees.value = false }
+}
+
 function openCreate() {
-  draft.value = { id:null, name:'New Penalization Policy', reasons:[], rules:{}, effectiveFrom:new Date().toISOString().slice(0,10), deductionMode:'LOSS_OF_PAY', bufferDays:3, status:'Active', employees:[], employeeCount:0 }
+  draft.value = { id:null, name:'New Penalization Policy', reasons:[], rules:{}, effectiveFrom:new Date().toISOString().slice(0,10), deductionMode:'LOSS_OF_PAY', bufferDays:3, status:'DRAFT', employees:[], employeeCount:0 }
   showReasonModal.value = true
 }
-function onReasonsContinue(selectedIds) {
-  draft.value.reasons = selectedIds
-  draft.value.rules = { ...defaultRulesFor(selectedIds), ...(draft.value.rules||{}) }
-  const p = { ...draft.value }
-  policies.value.unshift(p)
-  selectedGeneralId.value = p.id || (p.id = `pp_${Date.now()}`)
-  selectedGeneralId.value = p.id
-  viewPolicyId.value = p.id
-  viewStartEdit.value = true
-  showReasonModal.value = false
-  showPolicyView.value = true
+const creatingPolicy = ref(false)
+async function onReasonsContinue(selectedIds) {
+  if (creatingPolicy.value) return
+  creatingPolicy.value = true
+  try {
+    const payload = {
+      name: draft.value.name || 'New Penalization Policy',
+      description: draft.value.description || '',
+      status: 'DRAFT',
+      is_default: false,
+      effective_from: draft.value.effectiveFrom || '',
+      deduction_mode: draft.value.deductionMode || 'LOSS_OF_PAY',
+      buffer_days: Number(draft.value.bufferDays || 0),
+      reasons: selectedIds,
+      rules: { ...defaultRulesFor(selectedIds), ...(draft.value.rules||{}) },
+      is_active: true,
+    }
+    const created = await policyStore.savePolicy(payload)
+    await loadPolicies()
+    selectedGeneralId.value = created?.id || policyStore.policies[0]?.id
+    viewPolicyId.value = selectedGeneralId.value
+    viewStartEdit.value = true
+    showReasonModal.value = false
+    showPolicyView.value = true
+    toast?.success?.({ title:'Penalization policy created', timeout:3000 })
+  } catch (e) {
+    toast?.error?.({ title:'Error', message: e?.response?.data?.error || e?.message || 'Failed to create policy', timeout:3000 })
+  } finally { creatingPolicy.value = false }
 }
 function viewPolicy() {
   const p = selectedGeneralPolicy.value; if (!p) return
@@ -260,35 +292,34 @@ function editPolicy() {
   const p = selectedGeneralPolicy.value; if (!p) return
   viewPolicyId.value = p.id; viewStartEdit.value = true; showPolicyView.value = true
 }
-function onPolicySaved(saved) {
-  const i = policies.value.findIndex(p => p.id === saved.id)
-  const normalized = { ...saved, employeeCount: saved.employeeCount ?? saved.employees?.length ?? 0 }
-  if (i === -1) policies.value.unshift(normalized)
-  else policies.value[i] = { ...policies.value[i], ...normalized }
-  selectedGeneralId.value = normalized.id
+async function onPolicySaved(saved) {
+  await loadPolicies()
+  if (saved?.id) selectedGeneralId.value = saved.id
 }
-function deletePolicy() {
+async function deletePolicy() {
   const p = selectedGeneralPolicy.value
   if (!p || p.is_default || p.id === defaultGeneralId.value) return
   if (!window.confirm(`Delete "${p.name}"?`)) return
-  policies.value = policies.value.filter(x => x.id !== p.id)
-  selectedGeneralId.value = policies.value[0]?.id || null
+  try {
+    await policyStore.archivePolicy(p.id)
+    await loadPolicies()
+    selectedGeneralId.value = generalPolicies.value[0]?.id || null
+    toast?.success?.({ title:'Policy archived', timeout:3000 })
+  } catch (e) {
+    toast?.error?.({ title:'Error', message: e?.response?.data?.error || e?.message || 'Failed to archive policy', timeout:3000 })
+  }
 }
 // save handled in PenalizationPolicyView edit mode
-async function loadEmployees() {
-  if (!auth.organization) return
-  loadingEmployees.value = true
-  try {
-    employeesStore.organization_id = auth.organization
-    employeesStore.page = 1
-    employeesStore.limit = 100
-    await employeesStore.fetchEmployees()
-  } finally { loadingEmployees.value = false }
+async function loadPolicies() {
+  try { await policyStore.fetchPolicies() }
+  catch (e) { console.error('[penalization-policy] loadPolicies', e) }
 }
-onMounted(loadEmployees)
-watch(() => auth.organization, (v) => { if (v) loadEmployees() })
-watch(policyEmployees, (list) => {
-  const p = selectedGeneralPolicy.value
-  if (p && p.is_default) p.employeeCount = list.length
+onMounted(async () => { await loadPolicies(); if (!selectedGeneralId.value) selectedGeneralId.value = generalPolicies.value[0]?.id || null; await loadPolicyEmployees() })
+watch(() => auth.organization, async (v) => { if (v) { await loadPolicies(); await loadPolicyEmployees() } })
+watch(generalPolicies, (list) => {
+  if (!list.length) { selectedGeneralId.value = null; return }
+  if (!list.some(p => p.id === selectedGeneralId.value)) selectedGeneralId.value = list[0].id
 }, { immediate: true })
+watch(selectedGeneralId, () => { loadPolicyEmployees() })
+watch(generalTab, (t) => { if (t === 'employees') loadPolicyEmployees() })
 </script>

@@ -7,10 +7,10 @@
     <!-- Filter + toolbar card -->
     <div class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
       <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 border-b border-white/10">
-        <div class="min-h-[49px] border-b md:border-b-0 md:border-r border-white/10 px-3 flex items-center">
+        <div class="min-w-0 min-h-[49px] border-b md:border-b-0 md:border-r border-white/10 px-3 flex items-center">
           <FormSelect v-model="filters.businessUnit" :options="businessUnitOptions" placeholder="Business Unit" size="sm" color="#fff" :multiple="true" clearable />
         </div>
-        <div class="min-h-[49px] border-b md:border-b-0 xl:border-r border-white/10 px-3 flex items-center relative" ref="deptFilterRef">
+        <div class="min-w-0 min-h-[49px] border-b md:border-b-0 xl:border-r border-white/10 px-3 flex items-center relative" ref="deptFilterRef">
           <button type="button" class="w-full h-9 px-3 rounded-2xl border border-white/15 bg-white/10 text-sm text-white/85 flex items-center justify-between" @click="deptOpen=!deptOpen">
             <span class="truncate">{{ selectedDepartmentCount ? `${selectedDepartmentCount} selected` : 'Department' }}</span>
             <Icon :name="deptOpen ? 'lucide:chevron-up' : 'lucide:chevron-down'" class="w-4 h-4 text-white/60" />
@@ -31,13 +31,13 @@
             </div>
           </div>
         </div>
-        <div class="min-h-[49px] border-b xl:border-b-0 md:border-r border-white/10 px-3 flex items-center">
+        <div class="min-w-0 min-h-[49px] border-b xl:border-b-0 md:border-r border-white/10 px-3 flex items-center">
           <FormSelect v-model="filters.location" :options="locationOptions" placeholder="Location" size="sm" color="#fff" :multiple="true" clearable />
         </div>
-        <div class="min-h-[49px] border-b xl:border-b-0 xl:border-r border-white/10 px-3 flex items-center">
+        <div class="min-w-0 min-h-[49px] border-b xl:border-b-0 xl:border-r border-white/10 px-3 flex items-center">
           <FormSelect v-model="filters.policyId" :options="policyFilterOptions" placeholder="Penalisation Policy" size="sm" color="#fff" :multiple="true" clearable />
         </div>
-        <div class="min-h-[49px] px-3 flex items-center">
+        <div class="min-w-0 min-h-[49px] px-3 flex items-center">
           <FormInput v-model="search" placeholder="Search" size="sm" color="#fff" prepend-icon="lucide:search" clearable />
         </div>
       </div>
@@ -85,7 +85,7 @@
               </td>
               <td class="px-4 py-3 border-b border-white/10 text-white/85">{{ row.employeeNumber || '—' }}</td>
               <td class="px-4 py-3 border-b border-white/10 text-white/80"><div class="truncate max-w-[160px]" :title="row.department">{{ row.department || '—' }}</div></td>
-              <td class="px-4 py-3 border-b border-white/10 text-white/80">{{ row.location || '—' }}</td>
+              <td class="px-4 py-3 border-b border-white/10 text-white/80"><div class="truncate max-w-[160px]" :title="row.location">{{ row.location || '—' }}</div></td>
               <td class="px-4 py-3 border-b border-white/10 text-white/80"><div class="truncate max-w-[160px]" :title="row.businessUnit">{{ row.businessUnit || '—' }}</div></td>
               <td class="px-4 py-3 border-b border-white/10 text-white/80">{{ row.reportingManager || '—' }}</td>
               <td class="px-4 py-3 border-b border-white/10">
@@ -124,7 +124,6 @@
 
     <UiModal v-model="showUpdateModal" title="Update penalization policy" size="sm">
       <div class="space-y-4">
-        <p class="text-sm text-white/70">Selected employees: {{ updateTargetIds.length }}</p>
         <div>
           <label class="block text-xs text-white/60 mb-1">Penalization policy *</label>
           <FormSelect v-model="updateForm.policyId" :options="policyOptions" placeholder="Select policy" color="#fff" size="sm" />
@@ -133,6 +132,14 @@
           <label class="block text-xs text-white/60 mb-1">Effective from</label>
           <input v-model="updateForm.effectiveFrom" type="date" class="w-full h-10 rounded-2xl border border-white/15 bg-white/10 px-3 text-sm text-white [color-scheme:dark]" />
         </div>
+        <div>
+          <label class="block text-xs text-white/60 mb-1">Effective upto</label>
+          <input v-model="updateForm.effectiveUpto" type="date" :disabled="updateForm.noEndDate" class="w-full h-10 rounded-2xl border border-white/15 bg-white/10 px-3 text-sm text-white [color-scheme:dark] disabled:opacity-50" />
+        </div>
+        <label class="flex items-center gap-2 text-sm text-white/75 cursor-pointer">
+          <input v-model="updateForm.noEndDate" type="checkbox" class="h-4 w-4 accent-[#5b4bb5]" @change="onNoEndDateChange" />
+          <span>No end date yet</span>
+        </label>
         <p v-if="updateError" class="text-xs text-red-400">{{ updateError }}</p>
       </div>
       <template #footer>
@@ -146,10 +153,20 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useEmployeesStore } from '~/stores/organization/employee.store'
+import { useDepartmentStore } from '~/stores/organization/department.store'
 import { useAuthStore } from '~/stores/shared/auth.store'
+import { usePenalizationPolicyStore } from '~/stores/organization/penalizationPolicy.store'
+import { useLocationStore } from '~/stores/organization/location.store'
 
 const auth = useAuthStore()
+const route = useRoute()
 const employeesStore = useEmployeesStore()
+const departmentStore = useDepartmentStore()
+const policyStore = usePenalizationPolicyStore()
+const locationStore = useLocationStore()
+const toast = useToast()
+
+const organizationId = computed(() => auth.organization || route.params.organization || '')
 const loading = ref(false)
 const rows = ref([])
 const search = ref('')
@@ -165,10 +182,11 @@ const showUpdateModal = ref(false)
 const updating = ref(false)
 const updateError = ref('')
 const updateTargetIds = ref([])
-const updateForm = ref({ policyId: '', effectiveFrom: new Date().toISOString().slice(0,10) })
+const updateForm = ref({ policyId: '', effectiveFrom: new Date().toISOString().slice(0,10), effectiveUpto: '', noEndDate: true })
 const deptOpen = ref(false)
-const expandedDepts = ref(['Digital Marketing'])
+const expandedDepts = ref([])
 const deptFilterRef = ref(null)
+const totalFromApi = ref(0)
 
 const columns = [
   { key:'employee', label:'Employee' }, { key:'employeeNumber', label:'Employee Number' }, { key:'department', label:'Department' },
@@ -180,69 +198,88 @@ const sortOptions = [
   { key:'location', label:'Location' }, { key:'reportingManager', label:'Reporting manager' }, { key:'policyName', label:'Policy' },
 ]
 
-const mockPolicies = [
-  { value:'general-tracking', label:'General Tracking Policy' },
-  { value:'no-attendance', label:'No Attendance Policy' },
-]
-const policyOptions = mockPolicies
-const policyFilterOptions = mockPolicies
+const policyOptions = computed(() => policyStore.policies.map(p => ({ value: p.id, label: p.name })))
+const policyFilterOptions = computed(() => policyOptions.value)
 
-const normalize = (e, i) => {
-  const name = [e.first_name, e.last_name].filter(Boolean).join(' ').trim() || e.display_name || e.name || `Employee ${i+1}`
-  const dept = e.employee_department?.[0]?.department?.name || e.department?.name || e.department_name || '—'
-  const subDept = e.employee_department?.[0]?.sub_department?.name || e.sub_department?.name || e.subDepartment?.name || e.sub_department_name || ''
-  return {
-    employeeId: e.id || e._id || `emp-${i+1}`,
-    name,
-    designation: e.employee_designation?.name || e.designation?.name || e.job_title || '—',
-    employeeNumber: e.employee_code || e.employeeNumber || '—',
-    department: subDept ? `${dept} / ${subDept}` : dept,
-    location: e.location?.name || e.location_name || e.branch?.name || 'Bangalore',
-    businessUnit: e.business_unit?.name || e.businessUnit || 'JURYSOFT GLOBAL',
-    reportingManager: e.employee_department?.[0]?.reporting_to ? [e.employee_department[0].reporting_to.first_name, e.employee_department[0].reporting_to.last_name].filter(Boolean).join(' ').trim() : (e.reporting_manager_name || 'Ramya S'),
-    policyId: e.penalization_policy_id || 'general-tracking',
-    policyName: e.penalization_policy_name || 'General Tracking Policy',
-  }
-}
-const mockRows = [
-  { employeeId:'1', name:'Info Jurysoft', designation:'Administrative', employeeNumber:'000000', department:'IT / Business Analysis', location:'Bangalore', businessUnit:'JURYSOFT GLOBAL', reportingManager:'Ramya S', policyId:'general-tracking', policyName:'General Tracking Policy' },
-  { employeeId:'2', name:'Muhammed Ramees A', designation:'SEO Executive', employeeNumber:'JS0210', department:'Digital Marketing / SEO', location:'Bangalore', businessUnit:'JURYSOFT GLOBAL', reportingManager:'Ramya S', policyId:'general-tracking', policyName:'General Tracking Policy' },
-  { employeeId:'3', name:'Elavarasan K', designation:'Jr. Web Developer', employeeNumber:'JS0241', department:'Technical (Tech)', location:'Bangalore', businessUnit:'JURYSOFT GLOBAL', reportingManager:'Ramya S', policyId:'general-tracking', policyName:'General Tracking Policy' },
-  { employeeId:'4', name:'Arpitha B N', designation:'Jr. SEO Coordinator', employeeNumber:'JS0242', department:'Digital Marketing / SMM', location:'Bangalore', businessUnit:'JURYSOFT GLOBAL', reportingManager:'Ramya S', policyId:'general-tracking', policyName:'General Tracking Policy' },
-  { employeeId:'5', name:'Content Writer', designation:'Content Writer', employeeNumber:'JS0243', department:'Digital Marketing / Content', location:'Bangalore', businessUnit:'JURYSOFT GLOBAL', reportingManager:'Ramya S', policyId:'general-tracking', policyName:'General Tracking Policy' },
-  { employeeId:'6', name:'Ads Specialist', designation:'Digital Ads Specialist', employeeNumber:'JS0244', department:'Digital Marketing / Digital Ads', location:'Bangalore', businessUnit:'JURYSOFT GLOBAL', reportingManager:'Ramya S', policyId:'general-tracking', policyName:'General Tracking Policy' },
-]
+const normalize = (e, i) => ({
+  employeeId: e.employee_id || e.id || e._id || `emp-${i+1}`,
+  name: e.employee_name || e.name || [e.first_name, e.last_name].filter(Boolean).join(' ').trim() || '—',
+  designation: e.designation || e.employee_designation?.name || e.job_title || '—',
+  employeeNumber: e.employee_number || e.employee_code || e.employeeNumber || '—',
+  department: e.department || e.department_name || '—',
+  location: e.location || e.location_name || '—',
+  businessUnit: e.business_unit || e.organization?.name || '—',
+  reportingManager: e.reporting_to || e.reporting_manager?.full_name || e.reportingManager || '—',
+  policyId: e.policy_id || e.policyId || '',
+  policyName: e.policy_name || e.policyName || '—',
+})
+
 
 async function load() {
+  if (!organizationId.value) return
   loading.value = true
   try {
-    if (auth.organization) {
-      employeesStore.organization_id = auth.organization
-      employeesStore.page = 1; employeesStore.limit = 100
-      await employeesStore.fetchEmployees()
-    }
-    const src = (employeesStore.employees || []).length ? employeesStore.employees : mockRows
-    rows.value = src.map(normalize)
-    if (rows.value.length < 8) rows.value = [...rows.value, ...mockRows.slice(0, 8 - rows.value.length)]
-  } catch { rows.value = mockRows } finally { loading.value = false }
+    departmentStore.organization_id = organizationId.value
+    locationStore.organization_id = organizationId.value
+    await Promise.all([departmentStore.fetchAllDepartments(), locationStore.fetchLocations(), policyStore.fetchPolicies(), loadAssignments()])
+  } catch (e) { console.error('[penalization-allocation] load', e); rows.value = [] }
+  finally { loading.value = false }
 }
 
-let t; watch(search, (v) => { clearTimeout(t); t = setTimeout(() => { debouncedSearch.value = v; page.value = 1 }, 300) })
+async function loadAssignments() {
+  const data = await policyStore.fetchAssignments({
+    page: page.value, limit: pageSize.value, search: debouncedSearch.value || undefined,
+  })
+  const src = data?.rows || policyStore.assignments || []
+  rows.value = src.map((e, i) => ({
+    employeeId: e.employee_id || e.employeeId || `emp-${i+1}`,
+    name: e.employee_name || e.name || '—',
+    designation: e.designation || e.job_title || '—',
+    employeeNumber: e.employee_number || e.employeeNumber || '—',
+    department: e.department || '—',
+    location: e.location || '—',
+    businessUnit: e.business_unit || '—',
+    reportingManager: e.reporting_to || e.reportingManager || '—',
+    policyId: e.policy_id || e.policyId || '',
+    policyName: e.policy_name || e.policyName || '—',
+  }))
+  if (data?.total != null) totalFromApi.value = Number(data.total)
+}
+
+watch(organizationId, (v, old) => { if (v && v !== old) load().catch(()=>{}) })
+let t; watch(search, (v) => { clearTimeout(t); t = setTimeout(() => { debouncedSearch.value = v; page.value = 1; loadAssignments().catch(()=>{}) }, 300) })
 watch([filters, sortKey, sortDir, pageSize], () => { page.value = 1 }, { deep: true })
+watch(page, () => { loadAssignments().catch(()=>{}) })
 
 const optionize = (arr, key) => [...new Set(arr.map(r => r[key]).filter(Boolean))].map(v => ({ value:v, label:v }))
 const businessUnitOptions = computed(() => optionize(rows.value,'businessUnit'))
 const departmentTree = computed(() => {
+  const depts = departmentStore.department_select || []
+  if (depts.length) {
+    const byId = new Map(depts.map(d => [d.value, d]))
+    const roots = new Map()
+    depts.forEach(d => {
+      if (d.parent_id) {
+        const parent = byId.get(d.parent_id)
+        const rootName = parent?.label?.replace(/\s*\([^)]*\)\s*$/, '') || d.label?.split(' >> ')[0] || d.label
+        if (!roots.has(rootName)) roots.set(rootName, new Set())
+        const subName = d.label?.includes(' >> ') ? d.label.split(' >> ').slice(1).join(' >> ').replace(/\s*\([^)]*\)\s*$/, '') : d.label?.replace(/\s*\([^)]*\)\s*$/, '')
+        if (subName) roots.get(rootName).add(subName)
+      } else {
+        const name = d.label?.replace(/\s*\([^)]*\)\s*$/, '') || d.name
+        if (!roots.has(name)) roots.set(name, new Set())
+      }
+    })
+    return [...roots.entries()].map(([name, subs]) => ({ name, subs: [...subs] })).sort((a,b)=>a.name.localeCompare(b.name))
+  }
   const map = new Map()
   rows.value.forEach(r => {
     const raw = r.department || '—'
     const [main, sub] = raw.split(' / ').map(s => s?.trim()).filter(Boolean)
-    if (!main) return
+    if (!main || main === '—') return
     if (!map.has(main)) map.set(main, new Set())
     if (sub) map.get(main).add(sub)
   })
-  if (map.has('Digital Marketing')) ['SMM','SEO','Content','Digital Ads'].forEach(s => map.get('Digital Marketing').add(s))
-  else map.set('Digital Marketing', new Set(['SMM','SEO','Content','Digital Ads']))
   return [...map.entries()].map(([name, subs]) => ({ name, subs: [...subs] })).sort((a,b)=>a.name.localeCompare(b.name))
 })
 const selectedDepartmentCount = computed(() => filters.value.department.length)
@@ -262,12 +299,30 @@ function toggleSubDept(main, sub) {
   const i = filters.value.department.indexOf(v)
   if (i === -1) filters.value.department.push(v); else filters.value.department.splice(i,1)
 }
-const locationOptions = computed(() => optionize(rows.value,'location'))
+const locationLabel = (loc) => {
+  if (!loc) return ''
+  const name = String(loc.name || '').trim()
+  const city = String(loc.city || '').trim()
+  if (name && city && name.toLowerCase() !== city.toLowerCase()) return `${name}, ${city}`
+  return name || city || (loc.isHeadquarters || loc.is_headquarters ? 'Headquarters' : '')
+}
+const locationOptions = computed(() => {
+  const seen = new Set()
+  const out = []
+  const push = (label) => {
+    const value = String(label || '').trim()
+    const key = value.toLowerCase()
+    if (!key || seen.has(key)) return
+    seen.add(key)
+    out.push({ value, label: value })
+  }
+  ;(locationStore.locations || []).forEach(loc => push(locationLabel(loc)))
+  optionize(rows.value, 'location').forEach(o => push(o.label))
+  return out.sort((a, b) => a.label.localeCompare(b.label))
+})
 
 const filteredRows = computed(() => {
-  const q = debouncedSearch.value.trim().toLowerCase()
   let list = rows.value.filter(r => {
-    if (q && ![r.name, r.employeeNumber, r.reportingManager].join(' ').toLowerCase().includes(q)) return false
     if (filters.value.businessUnit.length && !filters.value.businessUnit.includes(r.businessUnit)) return false
     if (filters.value.department.length) {
       const raw = r.department || ''
@@ -284,10 +339,10 @@ const filteredRows = computed(() => {
   })
   return list
 })
-const totalPages = computed(() => Math.max(1, Math.ceil(filteredRows.value.length / pageSize.value)))
-const pagedRows = computed(() => filteredRows.value.slice((page.value-1)*pageSize.value, page.value*pageSize.value))
-const rangeStart = computed(() => filteredRows.value.length ? (page.value-1)*pageSize.value+1 : 0)
-const rangeEnd = computed(() => Math.min(filteredRows.value.length, page.value*pageSize.value))
+const totalPages = computed(() => Math.max(1, Math.ceil((totalFromApi.value || filteredRows.value.length) / pageSize.value)))
+const pagedRows = computed(() => filteredRows.value)
+const rangeStart = computed(() => (totalFromApi.value || filteredRows.value.length) ? (page.value-1)*pageSize.value+1 : 0)
+const rangeEnd = computed(() => Math.min(totalFromApi.value || filteredRows.value.length, (page.value-1)*pageSize.value + filteredRows.value.length))
 const allOnPageSelected = computed(() => pagedRows.value.length > 0 && pagedRows.value.every(r => selectedIds.value.includes(r.employeeId)))
 const someOnPageSelected = computed(() => pagedRows.value.some(r => selectedIds.value.includes(r.employeeId)))
 
@@ -295,18 +350,24 @@ function toggleRow(id){ const i=selectedIds.value.indexOf(id); if(i===-1) select
 function toggleAllOnPage(){ if(allOnPageSelected.value){ selectedIds.value = selectedIds.value.filter(id => !pagedRows.value.some(r=>r.employeeId===id)) } else { pagedRows.value.forEach(r=>{ if(!selectedIds.value.includes(r.employeeId)) selectedIds.value.push(r.employeeId) }) } }
 function toggleSortMenu(){ showSortMenu.value = !showSortMenu.value }
 function setSort(key){ if(sortKey.value===key) sortDir.value = sortDir.value==='asc'?'desc':'asc'; else { sortKey.value=key; sortDir.value='asc' } showSortMenu.value=false }
-function openBulkUpdate(){ updateTargetIds.value=[...selectedIds.value]; updateForm.value={ policyId:'', effectiveFrom:new Date().toISOString().slice(0,10)}; updateError.value=''; showUpdateModal.value=true }
-function openSingleUpdate(row){ updateTargetIds.value=[row.employeeId]; updateForm.value={ policyId: row.policyId || '', effectiveFrom:new Date().toISOString().slice(0,10)}; updateError.value=''; showUpdateModal.value=true }
+function onNoEndDateChange(){ if(updateForm.value.noEndDate) updateForm.value.effectiveUpto = '' }
+function openBulkUpdate(){ updateTargetIds.value=[...selectedIds.value]; updateForm.value={ policyId:'', effectiveFrom:new Date().toISOString().slice(0,10), effectiveUpto:'', noEndDate:true }; updateError.value=''; showUpdateModal.value=true }
+function openSingleUpdate(row){ updateTargetIds.value=[row.employeeId]; updateForm.value={ policyId: row.policyId || '', effectiveFrom:new Date().toISOString().slice(0,10), effectiveUpto:'', noEndDate:true }; updateError.value=''; showUpdateModal.value=true }
 async function submitUpdate(){
   if(!updateForm.value.policyId){ updateError.value='Please select a penalization policy'; return }
+  if(!updateForm.value.noEndDate && !updateForm.value.effectiveUpto){ updateError.value='Please select effective upto date or check "No end date yet"'; return }
   updating.value=true; updateError.value=''
   try {
-    const policy = policyOptions.find(p=>p.value===updateForm.value.policyId)
-    rows.value = rows.value.map(r => updateTargetIds.value.includes(r.employeeId) ? { ...r, policyId:updateForm.value.policyId, policyName: policy?.label || r.policyName } : r)
+    await policyStore.bulkAssign(updateForm.value.policyId, {
+      employee_ids: updateTargetIds.value,
+      effective_from: updateForm.value.effectiveFrom,
+      effective_to: updateForm.value.noEndDate ? '' : updateForm.value.effectiveUpto,
+    })
     selectedIds.value = []
     showUpdateModal.value = false
-    useToast().add({ title:`Penalization policy updated for ${updateTargetIds.value.length} employee(s)`, color:'green' })
-  } catch(e){ updateError.value='Failed to update policy' } finally { updating.value=false }
+    await loadAssignments()
+    toast?.success?.({ title:'Policy updated', message:`Penalization policy updated for ${updateTargetIds.value.length} employee(s)`, timeout:3000 })
+  } catch(e){ updateError.value = e?.response?.data?.error || e?.message || 'Failed to update policy' } finally { updating.value=false }
 }
 function openEmployee(row){ /* route to employee profile if available */ }
 function openPolicy(row){ /* open policy view route/modal if available */ }

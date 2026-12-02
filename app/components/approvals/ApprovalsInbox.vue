@@ -968,9 +968,11 @@ async function load() {
       approvalStore.fetchFlows('COMP_OFF').catch(() => {}),
     ])
 
-    leaveApprovals.value = all.filter(a => a.entity_type === 'LEAVE').map(mapRow)
-    regularisationApprovals.value = all.filter(a => a.entity_type === 'REGULARISATION').map(mapRegularisationRow)
-    compOffApprovals.value = all.filter(a => a.entity_type === 'COMP_OFF').map(mapCompOffRow)
+    const entityTypeOf = (a) => String(a?.entity_type || a?.entityType || '').toUpperCase()
+    leaveApprovals.value = all.filter(a => entityTypeOf(a) === 'LEAVE').map(mapRow)
+    regularisationApprovals.value = all.filter(a => entityTypeOf(a) === 'REGULARISATION').map(mapRegularisationRow)
+    compOffApprovals.value = all.filter(a => entityTypeOf(a) === 'COMP_OFF').map(mapCompOffRow)
+    console.debug('[ApprovalsInbox] loaded', { total: all.length, leave: leaveApprovals.value.length, reg: regularisationApprovals.value.length, compOff: compOffApprovals.value.length })
     emit('refresh')
     await nextTick()
     syncRegThumb()
@@ -979,6 +981,7 @@ async function load() {
     toast.error({ title: 'Failed to load', message: e?.message || 'Could not load approvals', timeout: 3000 })
     leaveApprovals.value = []
     regularisationApprovals.value = []
+    compOffApprovals.value = []
   } finally {
     loading.value = false
   }

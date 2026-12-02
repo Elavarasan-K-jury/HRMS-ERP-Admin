@@ -128,8 +128,8 @@ const closeDepartmentModal = () => {
 
 
 const saveDepartment = async () => {
-    await departmentStore.saveDepartment()
-    closeDepartmentModal()
+    const ok = await departmentStore.saveDepartment()
+    if (ok === true) closeDepartmentModal()
 }
 
 const editDept = (dept) => {
@@ -138,9 +138,9 @@ const editDept = (dept) => {
     code.value = dept.code
     description.value = dept.description
     note.value = dept.note
-    department_head_start_date.value = new Date(dept.department_head_start_date)
-    department_head_id.value = dept.department_head_id
-    parent_id.value = dept.parent_id
+    department_head_start_date.value = dept.department_head_start_date ? new Date(dept.department_head_start_date) : null
+    department_head_id.value = dept.department_head_id || null
+    parent_id.value = dept.parent_id || null
     formTitle.value = 'Update Department'
     addUpdateModal.value = true
 }

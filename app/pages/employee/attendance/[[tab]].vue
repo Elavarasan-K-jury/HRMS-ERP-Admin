@@ -369,24 +369,24 @@ const regularisationReasonRequired = ref(false)
 const regularisationReasonOptions = ref([])
 const remoteFlags = ref({ workFromHome: false, onDuty: false })
 
-const FREQUENCY_LABELS = {
-    MONTH: 'This month',
-    WEEK: 'This week',
-    YEAR: 'This year',
-}
+const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
-function periodStart(frequency) {
-    const now = new Date()
+function periodForDate(frequency, dateKey) {
+    const base = dateKey ? new Date(`${dateKey}T00:00:00`) : new Date()
+    const d = Number.isNaN(base.getTime()) ? new Date() : base
     if (frequency === 'WEEK') {
-        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+        const start = new Date(d.getFullYear(), d.getMonth(), d.getDate())
         start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
-        return start
+        const end = new Date(start); end.setDate(start.getDate() + 7)
+        return { start, end, label: `Week of ${start.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})}` }
     }
-    if (frequency === 'YEAR') return new Date(now.getFullYear(), 0, 1)
-    return new Date(now.getFullYear(), now.getMonth(), 1)
+    if (frequency === 'YEAR') {
+        return { start: new Date(d.getFullYear(), 0, 1), end: new Date(d.getFullYear() + 1, 0, 1), label: `${d.getFullYear()}` }
+    }
+    return { start: new Date(d.getFullYear(), d.getMonth(), 1), end: new Date(d.getFullYear(), d.getMonth() + 1, 1), label: `${MONTH_SHORT[d.getMonth()]} ${d.getFullYear()}` }
 }
 
-async function loadRegularisationBalance() {
+async function loadRegularisationBalance(targetDateKey = '') {
     const employeeId = auth.employee || auth.user?.id || ''
     if (!employeeId) return
 
@@ -404,7 +404,6 @@ async function loadRegularisationBalance() {
         const hasLimit = config.attendanceRegularisationFrequencyEnabled === true
         const limit = hasLimit ? Math.max(0, Number(config.attendanceRegularisationTimes) || 0) : 0
         regularisationLimit.value = limit
-        regularisationPeriodLabel.value = FREQUENCY_LABELS[frequency] || 'This month'
         regularisationReasonRequired.value = config.attendanceRegularisationReasonRequired === true
         regularisationReasonOptions.value = Array.isArray(config.attendanceRegularisationReasons)
             ? config.attendanceRegularisationReasons
@@ -419,16 +418,39 @@ async function loadRegularisationBalance() {
             onDuty: remote.onDuty === true,
         }
 
-        const start = periodStart(frequency)
-        const { data: listData } = await $api.get('/attendance/regularise', {
-            params: { employee_id: employeeId },
-        })
-        const used = (listData?.regularisations || []).filter((item) => {
-            const at = new Date(item.created_at || item.date || 0)
-            return !Number.isNaN(at.getTime()) && at >= start
-        }).length
+        const { start, end, label } = periodForDate(frequency, targetDateKey)
+        regularisationPeriodLabel.value = label
+
+        // Prefer backend usage endpoint (month-aware). Fall back to client count by target attendance date.
+        let used = 0
+        if (frequency === 'MONTH') {
+            const month = targetDateKey ? targetDateKey.slice(0, 7) : new Date().toISOString().slice(0, 7)
+            try {
+                const { data: usage } = await $api.get('/attendance/regularise/usage', { params: { employee_id: employeeId, month } })
+                if (usage && typeof (usage.used ?? usage.data?.used) === 'number') {
+                    used = Number(usage.used ?? usage.data?.used)
+                    if (typeof (usage.max ?? usage.data?.max) === 'number') regularisationLimit.value = hasLimit ? Math.max(0, Number(usage.max ?? usage.data?.max)) : 0
+                } else { throw new Error('no usage shape') }
+            } catch {
+                const { data: listData } = await $api.get('/attendance/regularise', { params: { employee_id: employeeId } })
+                used = (listData?.regularisations || []).filter((item) => {
+                    const key = dateKeyLike(item.date || item.created_at)
+                    if (!key) return false
+                    const at = new Date(`${key}T00:00:00`)
+                    return !Number.isNaN(at.getTime()) && at >= start && at < end
+                }).length
+            }
+        } else {
+            const { data: listData } = await $api.get('/attendance/regularise', { params: { employee_id: employeeId } })
+            used = (listData?.regularisations || []).filter((item) => {
+                const key = dateKeyLike(item.date || item.created_at)
+                if (!key) return false
+                const at = new Date(`${key}T00:00:00`)
+                return !Number.isNaN(at.getTime()) && at >= start && at < end
+            }).length
+        }
         regularisationUsed.value = used
-        regularisationRemaining.value = hasLimit ? Math.max(0, limit - used) : 999
+        regularisationRemaining.value = hasLimit ? Math.max(0, regularisationLimit.value - used) : 999
     } catch (err) {
         console.error('[Regularisation] balance load failed:', err)
     }
@@ -530,7 +552,7 @@ function toIsoTime(value, dateKey) {
     return value && dateKey ? `${dateKey}T${value}:00` : ''
 }
 
-const openRegularise = (row, options = {}) => {
+const openRegularise = async (row, options = {}) => {
     const partialDay = typeof options === 'boolean' ? options : !!options.partialDay
     openMenuId.value = null
     regulariseIsPartialDay.value = partialDay
@@ -540,6 +562,7 @@ const openRegularise = (row, options = {}) => {
         dateKey: row.dateKey || '',
         attendanceId: row.attendanceId || '',
     }
+    await loadRegularisationBalance(row.dateKey || '')
 
     const sessions = []
     for (const punch of row.history || []) {
@@ -637,7 +660,7 @@ const submitRegularisation = async ({ logs, note }) => {
             message: `${rows.length} request${rows.length === 1 ? '' : 's'} submitted`,
             timeout: 1500,
         })
-        await loadRegularisationBalance()
+        await loadRegularisationBalance(regulariseTarget.value?.dateKey || '')
         await loadRequests()
     } finally {
         regulariseSubmitting.value = false
