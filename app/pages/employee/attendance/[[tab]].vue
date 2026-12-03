@@ -421,36 +421,38 @@ async function loadRegularisationBalance(targetDateKey = '') {
         const { start, end, label } = periodForDate(frequency, targetDateKey)
         regularisationPeriodLabel.value = label
 
-        // Prefer backend usage endpoint (month-aware). Fall back to client count by target attendance date.
+        // Count used requests in the resolved period. For MONTH, prefer backend usage count
+        // but keep TTP limit as source of truth to avoid policy-source mismatch.
         let used = 0
-        if (frequency === 'MONTH') {
-            const month = targetDateKey ? targetDateKey.slice(0, 7) : new Date().toISOString().slice(0, 7)
-            try {
-                const { data: usage } = await $api.get('/attendance/regularise/usage', { params: { employee_id: employeeId, month } })
-                if (usage && typeof (usage.used ?? usage.data?.used) === 'number') {
-                    used = Number(usage.used ?? usage.data?.used)
-                    if (typeof (usage.max ?? usage.data?.max) === 'number') regularisationLimit.value = hasLimit ? Math.max(0, Number(usage.max ?? usage.data?.max)) : 0
-                } else { throw new Error('no usage shape') }
-            } catch {
-                const { data: listData } = await $api.get('/attendance/regularise', { params: { employee_id: employeeId } })
-                used = (listData?.regularisations || []).filter((item) => {
-                    const key = dateKeyLike(item.date || item.created_at)
-                    if (!key) return false
-                    const at = new Date(`${key}T00:00:00`)
-                    return !Number.isNaN(at.getTime()) && at >= start && at < end
-                }).length
-            }
-        } else {
+        const countUsedFromList = async () => {
             const { data: listData } = await $api.get('/attendance/regularise', { params: { employee_id: employeeId } })
-            used = (listData?.regularisations || []).filter((item) => {
+            return (listData?.regularisations || []).filter((item) => {
+                const status = String(item.status || '').toUpperCase()
+                if (!['PENDING', 'APPROVED', 'IN_PROGRESS'].includes(status)) return false
                 const key = dateKeyLike(item.date || item.created_at)
                 if (!key) return false
                 const at = new Date(`${key}T00:00:00`)
                 return !Number.isNaN(at.getTime()) && at >= start && at < end
             }).length
         }
+
+        if (frequency === 'MONTH') {
+            const month = targetDateKey ? targetDateKey.slice(0, 7) : new Date().toISOString().slice(0, 7)
+            try {
+                const { data: usage } = await $api.get('/attendance/regularise/usage', { params: { employee_id: employeeId, month } })
+                const usedVal = Number(usage?.used ?? usage?.data?.used)
+                if (Number.isFinite(usedVal)) used = Math.max(0, usedVal)
+                else used = await countUsedFromList()
+            } catch {
+                used = await countUsedFromList()
+            }
+        } else {
+            used = await countUsedFromList()
+        }
+
         regularisationUsed.value = used
-        regularisationRemaining.value = hasLimit ? Math.max(0, regularisationLimit.value - used) : 999
+        regularisationLimit.value = hasLimit ? limit : 0
+        regularisationRemaining.value = hasLimit ? Math.max(0, limit - used) : 999
     } catch (err) {
         console.error('[Regularisation] balance load failed:', err)
     }
