@@ -1,9 +1,9 @@
 <template>
     <transition name="slide-fade">
-        <div v-if="modelValue" class="fixed inset-0 z-[130] flex justify-end bg-black/40 backdrop-blur-md" @click.self="close">
+        <div v-if="modelValue" class="fixed inset-0 z-[130] flex justify-end bg-black/40 backdrop-blur-md" @click.self="requestClose" @keydown.esc.prevent="requestClose">
             <aside class="relative h-full flex flex-col text-white border-l border-white/20
           backdrop-blur-2xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.6)]
-          transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)]" :class="opaque ? 'bg-[#14161c]' : 'bg-white/10'" :style="sidebarStyle">
+          transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)]" :class="opaque ? 'bg-[#14161c]' : 'bg-white/10'" :style="sidebarStyle" tabindex="-1">
                 <!-- Header -->
                 <header class="flex items-start justify-between px-5 py-4 border-b border-white/10"
                     :class="opaque ? 'bg-[#14161c]' : 'bg-white/10 backdrop-blur-lg'">
@@ -24,7 +24,7 @@
                             <Icon :name="isFullscreen ? 'lucide:minimize-2' : 'lucide:maximize-2'" class="w-4 h-4" />
                         </button>
 
-                        <button v-if="showClose" @click="close"
+                        <button v-if="showClose" @click="requestClose"
                             class="p-1.5 rounded-lg text-white/50 hover:text-white hover:bg-white/10 transition-colors">
                             <Icon name="lucide:x" class="w-4 h-4" />
                         </button>
@@ -81,6 +81,8 @@ const props = defineProps({
 
     /** Solid (non-transparent) background — no glass morphism */
     opaque: { type: Boolean, default: false },
+    /** Optional guard called before closing (return false to block) */
+    beforeClose: { type: Function, default: null },
 })
 
 const emit = defineEmits(['update:modelValue', 'close'])
@@ -90,6 +92,14 @@ const isFullscreen = ref(props.fullscreen)
 const sidebarStyle = computed(() => ({
     width: isFullscreen.value ? '100vw' : props.width
 }))
+
+const requestClose = () => {
+    if (props.beforeClose) {
+        const ok = props.beforeClose()
+        if (ok === false) return
+    }
+    close()
+}
 
 const close = () => {
     emit('update:modelValue', false)

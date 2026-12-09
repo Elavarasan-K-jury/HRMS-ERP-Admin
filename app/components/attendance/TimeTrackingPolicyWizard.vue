@@ -122,9 +122,29 @@
                 </aside>
 
                 <!-- Real configuration screens (Remote Work / Web Clock-in) -->
-                <AttendanceTimeTrackingConfigScreens v-if="isConfigItem" :screen="activeScreen" :config="config" />
+                <AttendanceTimeTrackingConfigScreens v-if="isConfigItem && activeScreen !== 'bio'"
+                    :screen="activeScreen" :config="config" />
 
-                <!-- Placeholder (Bio-metric — future phases) -->
+                <!-- Bio-metric capture: device-based punches (no extra config
+                     section is stored — the sources[] flag is the switch). -->
+                <div v-else-if="activeScreen === 'bio'" data-testid="ttp-config-content"
+                    class="flex-1 rounded-xl border border-white/10 bg-white/5 p-5 flex flex-col gap-3 min-h-[220px]">
+                    <div class="flex items-center gap-2">
+                        <Icon name="ion:finger-print" class="w-6 h-6 text-emerald-300" />
+                        <h3 class="text-base font-semibold">Bio-metric capture</h3>
+                    </div>
+                    <p class="text-sm text-white/60 leading-relaxed" data-testid="ttp-config-placeholder">
+                        Employees punch in and out on registered biometric devices. Device access is
+                        managed from the <span class="text-emerald-300 font-medium">Biometric</span> tab of Time Attend.
+                    </p>
+                    <div class="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-3 text-sm text-emerald-100/85">
+                        Saving enables <span class="font-semibold">BIO_METRIC</span> for this policy. The policy must be
+                        <span class="font-semibold">ACTIVE</span> and assigned to employees (or set as the organization
+                        default) before device punches are accepted.
+                    </div>
+                </div>
+
+                <!-- No configuration screen available -->
                 <div v-else data-testid="ttp-config-content"
                     class="flex-1 rounded-xl border border-white/10 bg-white/5 p-5 flex flex-col items-center justify-center gap-2 text-center min-h-[220px]">
                     <Icon name="ion:construct-outline" class="w-8 h-8 text-emerald-300/80" />
@@ -324,8 +344,8 @@ const policyId = ref(null)
 // Settings accordion) can never produce a false dirty flag. Opening the
 // wizard snapshots the hydrated (edit) or default (create) state, which by
 // construction makes a freshly opened section CLEAN.
-const SECTION_KEY_BY_SCREEN = { remote: 'remote', web: 'web', regularise: 'regularisation' }
-const savedSnapshots = reactive({ remote: null, web: null, regularisation: null })
+const SECTION_KEY_BY_SCREEN = { remote: 'remote', web: 'web', bio: 'capture', regularise: 'regularisation' }
+const savedSnapshots = reactive({ remote: null, web: null, capture: null, regularisation: null })
 
 // Key-order-independent JSON: objects serialize with sorted keys, arrays keep
 // their actual order (array order is meaningful and compared by value).
@@ -344,6 +364,7 @@ const stableJson = (value) => {
 const snapshotOf = (screen, body) => {
     if (screen === 'remote') return stableJson({ remote: body.remote })
     if (screen === 'web') return stableJson({ web: body.web })
+    if (screen === 'bio') return stableJson({ capture: body.capture })
     return stableJson({ regularisation: body.regularisation, approval: body.approval })
 }
 
@@ -354,6 +375,7 @@ const snapshotNow = (screen) =>
 const refreshSectionSnapshots = () => {
     savedSnapshots.remote = snapshotNow('remote')
     savedSnapshots.web = snapshotNow('web')
+    savedSnapshots.capture = snapshotNow('bio')
     savedSnapshots.regularisation = snapshotNow('regularise')
 }
 
@@ -438,7 +460,9 @@ const canContinue = computed(() => {
 const setChoice = (value) => {
     if (step.value === 1) {
         bioMetric.value = value
-        if (value === true) captureMethod.value = null // branch switch: discard Web-specific state
+        // Keep an already-configured Web capture method (e.g. hydrated from an
+        // existing policy) so enabling bio-metric does not silently disable
+        // web clock-in. On a fresh create captureMethod is null anyway.
     } else {
         remoteWork.value = value
     }
@@ -469,8 +493,9 @@ const configItems = computed(() => {
 const screenForItem = (item) =>
     (item === 'Remote Work' ? 'remote'
         : item === 'Web Clock-in' ? 'web'
-            : item === 'Regularisation' ? 'regularise'
-                : null)
+            : item === 'Bio-metric' ? 'bio'
+                : item === 'Regularisation' ? 'regularise'
+                    : null)
 const activeScreen = computed(() => screenForItem(configItems.value[activeItem.value]))
 const isConfigItem = computed(() => activeScreen.value !== null)
 
@@ -594,14 +619,16 @@ const saveConfig = async (navTo = null) => {
         const { $api } = useNuxtApp()
         const base = '/time-tracking-policies'
 
-        // 1) Root identity sync (EDIT only, and only when changed): full PUT
-        //    with sections omitted — the existing partial-update contract keeps
-        //    every section, status and sources untouched.
-        if (editing && (name !== (editing.name || '') || body.description !== (editing.description || ''))) {
+        // 1) Root identity sync (EDIT only): full PUT with sections omitted.
+        //    `sources` MUST be included — otherwise changing the Bio-metric /
+        //    Web / Remote answers in the wizard silently fails to persist.
+        //    Section endpoints never touch root fields or sources.
+        if (editing) {
             await $api.put(`${base}/${policyId.value}`, {
                 name,
                 description: body.description,
                 is_default: !!editing.is_default,
+                sources,
             })
         }
 
@@ -623,7 +650,11 @@ const saveConfig = async (navTo = null) => {
         const putSection = async (section, payload) =>
             (await $api.put(`${base}/${policyId.value}/sections/${section}`, payload)).data
         let saved = null
-        if (screen === 'remote') {
+        if (screen === 'bio') {
+            // Sources are the biometric switch; the capture section is an
+            // intentionally empty strict object on the backend.
+            saved = await putSection('capture', body.capture)
+        } else if (screen === 'remote') {
             saved = await putSection('remote', body.remote)
         } else if (screen === 'web') {
             saved = await putSection('web', body.web)

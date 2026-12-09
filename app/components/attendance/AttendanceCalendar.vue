@@ -82,14 +82,18 @@
                             </span>
                         </div>
 
-                        <!-- Mandatory Holiday -->
+                        <!-- Holiday (mandatory → name, restricted → RESTRICTED) -->
                         <div v-if="cell.inMonth && cell.holiday" class="mt-auto flex flex-col gap-0.5 min-w-0"
                             data-testid="calendar-holiday">
                             <span
-                                class="inline-flex items-center justify-center rounded-md border border-amber-400/40 bg-amber-400/15 text-amber-200 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-1 py-0.5 text-center leading-tight">
-                                Holiday
+                                class="inline-flex items-center justify-center rounded-md border text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-1 py-0.5 text-center leading-tight"
+                                :class="cell.holiday.restricted
+                                    ? 'border-rose-400/50 bg-rose-500/15 text-rose-200'
+                                    : 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'">
+                                {{ cell.holiday.restricted ? 'Restricted' : 'Holiday' }}
                             </span>
-                            <span class="text-[9px] sm:text-[10px] text-amber-100/85 leading-tight truncate text-center"
+                            <span class="text-[9px] sm:text-[10px] leading-tight truncate text-center"
+                                :class="cell.holiday.restricted ? 'text-rose-100/85' : 'text-emerald-100/85'"
                                 :title="cell.holiday.name" data-testid="calendar-holiday-name">
                                 {{ cell.holiday.name }}
                             </span>
@@ -97,7 +101,7 @@
 
                         <!-- Weekly Off (full or half) -->
                         <span v-else-if="cell.inMonth && cell.weekOff" data-testid="calendar-weekoff-badge"
-                            class="mt-auto inline-flex items-center justify-center rounded-md border border-white/15 bg-white/10 text-white/75 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-1 py-0.5 text-center leading-tight">
+                            class="mt-auto inline-flex items-center justify-center rounded-md border border-fuchsia-400/60 bg-fuchsia-500/10 text-fuchsia-100 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-1 py-0.5 text-center leading-tight">
                             {{ cell.weekOff.badge || 'W-OFF' }}
                         </span>
 
@@ -127,12 +131,16 @@
                 Today
             </span>
             <span class="inline-flex items-center gap-1.5">
-                <span class="w-2.5 h-2.5 rounded-sm bg-white/30 border border-white/20" />
+                <span class="w-2.5 h-2.5 rounded-sm bg-fuchsia-500/30 border border-fuchsia-400/50" />
                 Weekly Off
             </span>
             <span class="inline-flex items-center gap-1.5">
-                <span class="w-2.5 h-2.5 rounded-sm bg-amber-400/70" />
+                <span class="w-2.5 h-2.5 rounded-sm bg-emerald-400/70" />
                 Holiday
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-sm bg-rose-500/40 border border-rose-400/50" />
+                Restricted
             </span>
             <span v-if="shiftSummary" class="inline-flex items-center gap-1.5">
                 <Icon name="lucide:clock" class="h-3 w-3 text-indigo-300/80" />
@@ -264,8 +272,8 @@ const cells = computed(() => {
 })
 
 function todayTagClass(cell) {
-    if (cell.holiday) return 'bg-amber-500 text-slate-900'
-    if (cell.weekOff) return 'bg-white/20 text-white'
+    if (cell.holiday) return cell.holiday.restricted ? 'bg-rose-500 text-slate-900' : 'bg-emerald-500 text-slate-900'
+    if (cell.weekOff) return 'bg-fuchsia-500/20 text-fuchsia-100'
     if (cell.shiftText) return 'bg-slate-900/80 text-white'
     return 'bg-slate-900/80 text-white'
 }
@@ -277,7 +285,9 @@ function cellClasses(cell) {
     // Today keeps highlight regardless of holiday / week-off / shift
     if (cell.isToday) {
         if (cell.holiday) {
-            return 'border-[#4aff7a]/70 bg-amber-400/25 shadow-[0_0_0_3px_rgba(74,255,122,0.3)]'
+            return cell.holiday.restricted
+                ? 'border-[#4aff7a]/70 bg-rose-500/25 shadow-[0_0_0_3px_rgba(74,255,122,0.3)]'
+                : 'border-[#4aff7a]/70 bg-emerald-400/25 shadow-[0_0_0_3px_rgba(74,255,122,0.3)]'
         }
         if (cell.weekOff) {
             return 'border-[#4aff7a]/60 bg-[#4aff7a]/15 shadow-[0_0_0_2px_rgba(74,255,122,0.35)]'
@@ -285,10 +295,12 @@ function cellClasses(cell) {
         return 'border-[#4aff7a] bg-[#4aff7a] shadow-[0_0_0_3px_rgba(74,255,122,0.25)]'
     }
     if (cell.holiday) {
-        return 'border-amber-400/40 bg-amber-400/[0.12] hover:bg-amber-400/[0.18]'
+        return cell.holiday.restricted
+            ? 'border-rose-400/40 bg-rose-500/[0.10] hover:bg-rose-500/[0.16]'
+            : 'border-emerald-400/40 bg-emerald-500/[0.12] hover:bg-emerald-500/[0.18]'
     }
     if (cell.weekOff) {
-        return 'border-white/15 bg-white/[0.07]'
+        return 'border-fuchsia-400/40 bg-fuchsia-500/[0.08] hover:bg-fuchsia-500/[0.14]'
     }
     if (cell.shiftText) {
         return 'border-white/10 bg-white/[0.06] hover:bg-white/10'

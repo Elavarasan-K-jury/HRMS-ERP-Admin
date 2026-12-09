@@ -17,19 +17,17 @@
             </a>
         </div>
 
-        <!-- Sidebar -->
-        <UiSidebar v-if="!preloader" :menu-items="activeMenu" :title="title" :titleShort="titleShort" />
-
-        <UiColorSidebar />
-
-        <!-- Main wrapper -->
-        <div v-if="!preloader" :class="sidebar ? 'ml-[250px]' : 'ml-[85px]'" class="transition-all duration-300">
-            <UiHeader :breadcrumbs="breadcrumbs" @toggleSidebar="toggleSidebar" />
-
-            <main class="mt-[60px] text-white">
-                <slot />
-            </main>
-        </div>
+        <!-- Sidebar shell (same UI for employee & admin/org) -->
+        <template v-if="!preloader">
+            <UiSidebar :menu-items="activeMenu" :title="title" :titleShort="titleShort" />
+            <UiColorSidebar />
+            <div :class="sidebar ? 'ml-[250px]' : 'ml-[85px]'" class="transition-all duration-300">
+                <UiHeader :breadcrumbs="breadcrumbs" @toggleSidebar="toggleSidebar" />
+                <main class="mt-[60px] text-white">
+                    <slot />
+                </main>
+            </div>
+        </template>
 
         <div v-if="preloader" class="w-full h-screen backdrop-blur-xl bg-white/10 flex items-center justify-center">
             <UiLoader />
@@ -45,6 +43,7 @@ import { useThemeStore } from '../stores/shared/theme.store'
 import { useAuthStore } from '../stores/shared/auth.store'
 import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
+import EmployeeShell from '../components/employee/shell/EmployeeShell.vue'
 
 const route = useRoute()
 const authStore = useAuthStore()

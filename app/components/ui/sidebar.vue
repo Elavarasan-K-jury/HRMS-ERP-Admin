@@ -29,7 +29,8 @@
 
                 <!-- Group Items -->
                 <div class="space-y-1">
-                    <div v-for="item in group.items" :key="item.path || item.label" class="relative">
+                    <div v-for="item in group.items" :key="item.path || item.label" class="relative"
+                        @mouseenter="onItemEnter(item)" @mouseleave="onItemLeave(item)">
                         <!-- Top-level item (with or without children) -->
                         <div :class="[
                             'group flex items-center gap-3 px-3 py-3 rounded-lg transition-all duration-300 ease-in-out hover:bg-white/10 relative overflow-hidden cursor-pointer',
@@ -178,29 +179,21 @@ const filteredMenuItems = computed(() => {
 
 /** Open-state map for items with children (keyed by path or label) */
 const openMap = reactive(new Map())
+const hoveredKey = ref(null)
 
 const keyOf = (item) => item.path || item.label
-
 const hasChildren = (item) => Array.isArray(item.children) && item.children.length > 0
-
-const isChildActive = (item) =>
-    hasChildren(item) && item.children.some((c) => route.path === c.path || route.path.startsWith(c.path + '/'))
-
+const isChildActive = (item) => hasChildren(item) && item.children.some((c) => route.path === c.path || route.path.startsWith(c.path + '/'))
 const isSelfActive = (item) => !!item.path && route.path === item.path
-
 const isActiveItem = (item) => isSelfActive(item) || isChildActive(item)
+const isOpen = (item) => !!openMap.get(keyOf(item)) || hoveredKey.value === keyOf(item)
 
-/** read open state */
-const isOpen = (item) => !!openMap.get(keyOf(item))
-
-/** toggle open (or navigate if no children) */
 function onItemClick(item) {
-    if (hasChildren(item)) {
-        openMap.set(keyOf(item), !isOpen(item))
-    } else if (item.path) {
-        router.push(item.path)
-    }
+    if (hasChildren(item)) openMap.set(keyOf(item), !openMap.get(keyOf(item)))
+    else if (item.path) router.push(item.path)
 }
+function onItemEnter(item) { if (hasChildren(item)) hoveredKey.value = keyOf(item) }
+function onItemLeave() { hoveredKey.value = null }
 
 /** Ensure correct submenu is open if current route matches a child */
 function syncOpenFromRoute() {

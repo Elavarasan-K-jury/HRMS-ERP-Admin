@@ -76,8 +76,8 @@ export const useDepartmentStore = defineStore('department', {
                     }
                 })
             } catch (error) {
-                console.error('[department-store] fetch department error:', err)
-                toast.error({ title: 'Error!', message: err.message, timeout: 1500 })
+                console.error('[department-store] fetch department error:', error)
+                toast.error({ title: 'Error!', message: error.message, timeout: 1500 })
             }
         },
         async deleteDepartment() {
@@ -106,78 +106,51 @@ export const useDepartmentStore = defineStore('department', {
         },
         async saveDepartment() {
             const toast = useToast()
+            const extractId = (v) => v && typeof v === 'object' && 'value' in v ? v.value : (v || null)
+            const toIso = (v) => {
+                if (!v) return null
+                const d = v instanceof Date ? v : new Date(v)
+                return isNaN(d.getTime()) ? null : d.toISOString()
+            }
             try {
                 const { $api } = useNuxtApp()
-
-                if (this.department_id) {
-                    const { data } = await $api.put(`/departments/${this.department_id}`, {
-                        name: this.name,
-                        code: this.code,
-                        description: this.description,
-                        note: this.note,
-                        department_head_id: this.department_head_id?.value ?? null,
-                        department_head_start_date: this.department_head_start_date,
-                        parent_id: this.parent_id?.value ?? null,
-                        organization_id: this.organization_id
-                    })
-
-                    if (data.success) {
-                        toast.success({
-                            title: 'Success!',
-                            message: data.message,
-                            timeout: 1500
-                        })
-                        this.name = null
-                        this.code = null
-                        this.description = null
-                        this.note = null
-                        this.department_head_id = null
-                        this.department_head_start_date = null
-                        this.parent_id = null
-                    } else {
-                        toast.error({
-                            title: 'Error!',
-                            message: data.message,
-                            timeout: 1500
-                        })
-                    }
-                } else {
-                    const { data } = await $api.post('/departments', {
-                        name: this.name,
-                        code: this.code,
-                        description: this.description,
-                        note: this.note,
-                        department_head_id: this.department_head_id?.value ?? null,
-                        department_head_start_date: this.department_head_start_date,
-                        parent_id: this.parent_id?.value ?? null,
-                        organization_id: this.organization_id
-                    })
-
-                    if (data.success) {
-                        toast.success({
-                            title: 'Success!',
-                            message: data.message,
-                            timeout: 1500
-                        })
-                        this.name = null
-                        this.code = null
-                        this.description = null
-                        this.note = null
-                        this.department_head_id = null
-                        this.department_head_start_date = null
-                        this.parent_id = null
-                    } else {
-                        toast.error({
-                            title: 'Error!',
-                            message: data.message,
-                            timeout: 1500
-                        })
-                    }
-
-                    this.page = 1
+                const payload = {
+                    name: this.name,
+                    code: this.code,
+                    description: this.description,
+                    note: this.note,
+                    department_head_id: extractId(this.department_head_id),
+                    department_head_start_date: toIso(this.department_head_start_date),
+                    parent_id: extractId(this.parent_id),
+                    organization_id: this.organization_id
                 }
 
-                await this.fetchDepartments()
+                let ok = false
+                if (this.department_id) {
+                    const { data } = await $api.put(`/departments/${this.department_id}`, payload)
+                    ok = !!data.success
+                    if (ok) {
+                        toast.success({ title: 'Success!', message: data.message, timeout: 1500 })
+                        this.name = null; this.code = null; this.description = null; this.note = null
+                        this.department_head_id = null; this.department_head_start_date = null; this.parent_id = null
+                    } else {
+                        toast.error({ title: 'Error!', message: data.message, timeout: 1500 })
+                    }
+                } else {
+                    const { data } = await $api.post('/departments', payload)
+                    ok = !!data.success
+                    if (ok) {
+                        toast.success({ title: 'Success!', message: data.message, timeout: 1500 })
+                        this.name = null; this.code = null; this.description = null; this.note = null
+                        this.department_head_id = null; this.department_head_start_date = null; this.parent_id = null
+                        this.page = 1
+                    } else {
+                        toast.error({ title: 'Error!', message: data.message, timeout: 1500 })
+                    }
+                }
+
+                if (ok) await this.fetchDepartments()
+                return ok
             } catch (error) {
                 console.error('❌ Failed to save department:', error)
                 toast.error({

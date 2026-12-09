@@ -7,299 +7,79 @@
         </div>
 
         <template v-else>
-            <!-- Header + Stats -->
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-                <div>
-                    <p class="text-xs uppercase tracking-widest text-white/60 font-semibold mb-1">
-                        Organization Attendance
-                    </p>
-                    <h1 class="text-2xl md:text-3xl font-bold">
-                        Monthly Attendance Overview
-                    </h1>
-                    <p class="text-sm text-white/50 mt-1">
-                        Day-wise breakdown with employee details and check-in/out logs.
-                    </p>
-                    <div class="py-2 flex items-center gap-2">
-                        <FormSelect v-model="year" :options="years" color="#fff" placeholder="Select Year" />
-                        <FormSelect v-model="month" :options="months" color="#fff" placeholder="Select Month" />
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-12 gap-2 min-w-[260px]">
-                    <div class="rounded-lg col-span-4 bg-white/5 border border-white/10 p-3">
-                        <div class="text-[10px] uppercase tracking-[0.2em] text-white/60 mb-1">
-                            Avg Check-In
-                        </div>
-                        <div class="text-lg font-semibold">{{ stats?.avg_check_in || '--' }}</div>
-                        <div class="text-[11px] text-white/50 mt-1">Organization-wide</div>
-                    </div>
-                    <div class="rounded-lg col-span-4 bg-white/5 border border-white/10 p-3">
-                        <div class="text-[10px] uppercase tracking-[0.2em] text-white/60 mb-1">
-                            Avg Check-Out
-                        </div>
-                        <div class="text-lg font-semibold">{{ stats?.avg_check_out || '--' }}</div>
-                        <div class="text-[11px] text-white/50 mt-1">Organization-wide</div>
-                    </div>
-                    <div class="rounded-lg col-span-4 bg-emerald-500/20 border border-emerald-500/30 p-4">
-                        <div class="flex items-center justify-between">
-                            <span class="text-[11px] uppercase tracking-[0.2em] text-emerald-200/80">Avg Gross
-                                Hours</span>
-                        </div>
-                        <div class="mt-2 text-xl font-semibold">
-                            {{ formatHours(stats?.avg_gross_hours) }}
-                        </div>
-                        <p class="text-[11px] text-emerald-100/70 mt-1">Per working day</p>
-                    </div>
-
-                    <div class="rounded-lg col-span-4 bg-sky-500/20 border border-sky-500/30 p-4">
-                        <div class="flex items-center justify-between">
-                            <span class="text-[11px] uppercase tracking-[0.2em] text-sky-200/80">Avg Effective
-                                Hours</span>
-                        </div>
-                        <div class="mt-2 text-xl font-semibold">
-                            {{ formatHours(stats?.avg_effective_hours) }}
-                        </div>
-                        <p class="text-[11px] text-sky-100/70 mt-1">Active working time</p>
-                    </div>
-
-                    <div class="rounded-lg col-span-4 bg-amber-500/20 border border-amber-500/30 p-4">
-                        <div class="flex items-center justify-between">
-                            <span class="text-[11px] uppercase tracking-[0.2em] text-amber-200/80">Attendance
-                                Rate</span>
-                        </div>
-                        <div class="mt-2 text-xl font-semibold">
-                            {{ attendanceRate }}%
-                        </div>
-                        <p class="text-[11px] text-amber-100/70 mt-1">Present / total days</p>
-                    </div>
-
-                    <div class="rounded-lg col-span-4 bg-white/5 border border-white/15 p-4">
-                        <div class="text-[11px] uppercase tracking-[0.2em] text-white/60">Best Attendance</div>
-                        <div class="mt-2 text-base font-semibold">
-                            {{ bestEmployeeName || '—' }}
-                        </div>
-                        <p class="text-[11px] text-white/50 mt-1">
-                            Based on presence & effective hours
-                        </p>
-                    </div>
-                </div>
-            </div>
-            <!-- Day-wise Accordion -->
+            <!-- Header -->
             <div class="flex flex-col gap-2">
-                <div v-for="day in sortedDays" :key="day.date"
-                    class="rounded-lg bg-white/5 border border-white/10 overflow-y-scroll">
-                    <!-- Day Header -->
-                    <button type="button"
-                        class="w-full flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 hover:bg-white/5 transition-colors"
-                        @click="toggleDay(day.date)">
-                        <div class="flex items-center gap-3 sm:gap-4">
-                            <div
-                                class="flex w-16 flex-col items-center justify-center rounded-lg bg-white/10 px-3 py-2">
-                                <div class="text-xs text-white/60">{{ formatDayWeek(day.date).weekday }}</div>
-                                <div class="text-lg font-bold leading-tight">
-                                    {{ formatDayWeek(day.date).day }}
-                                </div>
-                                <div class="text-[11px] text-white/60">
-                                    {{ formatDayWeek(day.date).monthShort }}
-                                </div>
-                            </div>
-                            <div class="text-left">
-                                <div class="text-xl sm:text-base font-semibold">
-                                    {{ formatFullDate(day.date) }}
-                                </div>
-                                <div class="text-[14px] capitalize text-white/60 mt-0.5">
-                                    {{ day.attendance.length }} employee{{ day.attendance.length !== 1 ? 's' : '' }}
-                                    recorded
-                                </div>
-                            </div>
-                        </div>
+                <p class="text-xs text-white/50">Filter by employee, department, dates, and penalty; review check-in/out counts per day.</p>
 
-                        <div class="flex items-center gap-3">
-                            <!-- Small aggregates -->
-                            <div class="hidden sm:flex flex-col items-end text-xs text-white/60">
-                                <span>
-                                    Present:
-                                    <span class="text-emerald-300 font-semibold">{{ dayPresentCount(day) }}</span>
-                                </span>
-                                <span>
-                                    Absent:
-                                    <span class="text-rose-300 font-semibold">{{ dayAbsentCount(day) }}</span>
-                                </span>
-                            </div>
-                            <div
-                                class="h-8 w-8 flex items-center justify-center rounded-full bg-white/10 border border-white/20">
-                                <svg class="w-4 h-4 transition-transform duration-200"
-                                    :class="expandedDays[day.date] ? 'rotate-90' : ''" fill="none" stroke="currentColor"
-                                    viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M9 5l7 7-7 7" />
-                                </svg>
-                            </div>
-                        </div>
-                    </button>
-
-                    <!-- Day Content: Employees -->
-                    <div v-if="expandedDays[day.date]" class="border-t border-white/10 bg-black/20">
-                        <!-- Header row -->
-                        <div
-                            class="hidden md:grid grid-cols-12 gap-3 px-6 py-3 text-[11px] uppercase tracking-[0.18em] text-white/50">
-                            <div class="col-span-4">Employee</div>
-                            <div class="col-span-2">Check-In</div>
-                            <div class="col-span-2">Check-Out</div>
-                            <div class="col-span-2">Hours (Gross / Effective)</div>
-                            <div class="col-span-2 text-right">Status</div>
-                        </div>
-
-                        <div class="divide-y divide-white/5">
-                            <div v-for="att in day.attendance" :key="att.id" class="group">
-                                <!-- Employee row -->
-                                <button type="button"
-                                    class="w-full px-4 sm:px-6 py-3 sm:py-3.5 flex grid grid-cols-12 gap-2 md:gap-3 text-left hover:bg-white/5 transition-colors"
-                                    @click="toggleEmployee(day.date, att.employee_id)">
-                                    <!-- Employee name & email -->
-                                    <div class="col-span-4 flex items-start gap-3">
-                                        <div
-                                            class="hidden sm:flex h-9 w-9 rounded-full items-center justify-center text-sm font-semibold bg-gradient-to-br from-sky-500/80 to-emerald-500/80">
-                                            {{ employeeInitials(att.employee) }}
-                                        </div>
-                                        <div>
-                                            <div class="text-sm font-semibold">
-                                                {{ att.employee?.first_name }} {{ att.employee?.last_name }}
-                                            </div>
-                                            <div class="text-xs text-white/50">
-                                                {{ att.employee?.email }}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- Check-in -->
-                                    <div class="col-span-2 text-xs sm:text-sm">
-                                        <div class="text-white/60 md:hidden mb-0.5">Check-In</div>
-                                        <div class="font-mono">
-                                            {{ formatTime(att.check_in) || '—' }}
-                                        </div>
-                                    </div>
-
-                                    <!-- Check-out -->
-                                    <div class="col-span-2 text-xs sm:text-sm">
-                                        <div class="text-white/60 md:hidden mb-0.5">Check-Out</div>
-                                        <div class="font-mono">
-                                            {{ formatTime(att.check_out) || '—' }}
-                                        </div>
-                                    </div>
-
-                                    <!-- Hours -->
-                                    <div class="col-span-2 text-xs sm:text-sm">
-                                        <div class="text-white/60 md:hidden mb-0.5">Hours</div>
-                                        <div class="font-mono">
-                                            {{ formatHours(att.gross_hours) }}
-                                        </div>
-                                        <div class="text-[11px] text-white/50">
-                                            Effective: {{ formatHours(att.effective_hours) }}
-                                        </div>
-                                    </div>
-
-                                    <!-- Status + expand indicator -->
-                                    <div class="col-span-2 flex items-center justify-between md:justify-end gap-2">
-                                        <span
-                                            class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium border"
-                                            :class="statusChipClass(att.status)">
-                                            <span class="h-1.5 w-1.5 rounded-full mr-1.5"
-                                                :class="statusDotClass(att.status)"></span>
-                                            {{ att.status }}
-                                        </span>
-
-                                        <svg class="w-4 h-4 flex-shrink-0 opacity-70 group-hover:opacity-100 transition-transform duration-150"
-                                            :class="expandedEmployees[employeeKey(day.date, att.employee_id)] ? 'rotate-90' : ''"
-                                            fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M9 5l7 7-7 7" />
-                                        </svg>
-                                    </div>
-                                </button>
-
-                                <!-- Employee extended panel -->
-                                <div v-if="expandedEmployees[employeeKey(day.date, att.employee_id)]"
-                                    class="px-4 sm:px-6 pb-4 sm:pb-5 bg-black/40">
-                                    <div class="grid md:grid-cols-3 gap-3 text-xs sm:text-sm">
-                                        <div class="p-3 mt-2 rounded-lg bg-white/5 border border-white/10">
-                                            <div class="text-[11px] text-white/60 uppercase tracking-[0.16em]">
-                                                Summary
-                                            </div>
-                                            <ul class="space-y-0.5 flex justify-between">
-                                                <li>Gross: <span class="font-mono">{{ formatHours(att.gross_hours)
-                                                        }}</span></li>
-                                                <li>Effective: <span class="font-mono">{{
-                                                    formatHours(att.effective_hours) }}</span></li>
-                                                <li>Late Minutes: <span class="font-mono">{{ att.late_arrival_minutes ||
-                                                    0 }}</span></li>
-                                            </ul>
-                                        </div>
-
-                                        <div class="p-3 rounded-lg bg-white/5 border border-white/10 md:col-span-2">
-                                            <div class="flex items-center justify-between mb-2">
-                                                <div class="text-[11px] text-white/60 uppercase tracking-[0.16em]">
-                                                    Activity Log
-                                                </div>
-                                                <div class="text-[11px] text-white/40">
-                                                    {{ (att.logs || []).length }} entries
-                                                </div>
-                                            </div>
-
-                                            <div class="max-h-48 overflow-y-auto pr-1 custom-scroll">
-                                                <div class="grid grid-cols-2 gap-1.5 text-xs">
-
-                                                    <!-- Build paired rows -->
-                                                    <template v-for="(pair, index) in buildPairs(att.logs)"
-                                                        :key="index">
-
-                                                        <!-- LEFT (IN) -->
-                                                        <div v-if="pair.in"
-                                                            class="flex items-center gap-1 bg-white/5 border border-white/10 px-2 py-1.5 rounded">
-                                                            <span
-                                                                class="px-2 py-0.5 rounded-md bg-emerald-600 text-emerald-200 font-semibold">IN</span>
-                                                            <span class="font-mono">{{ pair.in.createdAt }}</span>
-                                                        </div>
-                                                        <div v-else class="h-9"></div>
-
-                                                        <!-- RIGHT (OUT) -->
-                                                        <div v-if="pair.out"
-                                                            class="flex items-center gap-1 bg-white/5 border border-white/10 px-2 py-1.5 rounded">
-                                                            <span
-                                                                class="px-2 py-0.5 rounded-md bg-amber-600 text-amber-200 font-semibold">OUT</span>
-                                                            <span class="font-mono">{{ pair.out.createdAt }}</span>
-                                                        </div>
-                                                        <div v-else class="h-9"></div>
-
-                                                    </template>
-
-                                                    <!-- No logs -->
-                                                    <div v-if="!att.logs?.length"
-                                                        class="col-span-2 text-white/50 text-[11px] text-center py-3">
-                                                        No logs recorded.
-                                                    </div>
-
-                                                </div>
-                                            </div>
-
-                                        </div>
-                                    </div>
-
-                                    <!-- Regularise Action -->
-                                    <div class="mt-3 flex justify-end">
-                                        <button @click.stop="openRegulariseModal(att, day.date)"
-                                            class="px-3 py-1.5 text-[11px] font-medium rounded-lg bg-blue-600/20 text-blue-300 border border-blue-500/30 hover:bg-blue-600/30 transition">
-                                            Regularise
-                                        </button>
-                                    </div>
-                                </div>
-                            </div> <!-- end each attendance -->
-                        </div>
+                <!-- Filters -->
+                <div class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl p-3">
+                    <div class="text-[11px] uppercase tracking-[0.2em] text-white/55 font-semibold mb-2">Filters</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-8 gap-2">
+                        <FormSelect v-model="year" :options="years" color="#fff" placeholder="Year" :clearable="false" />
+                        <FormSelect v-model="month" :options="months" color="#fff" placeholder="Month" :clearable="false" />
+                        <FormSelect v-model="filterEmployee" :options="employeeOptions" color="#fff" placeholder="All Employees" />
+                        <FormSelect v-model="filterDepartment" :options="departmentOptions" color="#fff" placeholder="All Departments" />
+                        <FormSelect v-if="hasSubDepartments" v-model="filterSubDepartment" :options="subDepartmentOptions" color="#fff" placeholder="All Sub Departments" />
+                        <input v-model="filterStartDate" type="date" class="w-full rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-sm text-white [color-scheme:dark] focus:outline-none focus:border-white/30" aria-label="Start Date" />
+                        <input v-model="filterEndDate" type="date" class="w-full rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-sm text-white [color-scheme:dark] focus:outline-none focus:border-white/30" aria-label="End Date" />
+                        <FormSelect v-model="filterPenalty" :options="penaltyOptions" color="#fff" placeholder="Penalty" />
                     </div>
                 </div>
 
-                <div v-if="!sortedDays.length" class="text-sm text-white/60 text-center py-12">
-                    No attendance data found for this month.
+            </div>
+            <!-- Attendance Table -->
+            <div class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm min-w-[1100px]">
+                        <thead>
+                            <tr class="bg-white/5 border-b border-white/10 text-[11px] uppercase tracking-wider text-white/55">
+                                <th class="px-3 py-3 text-left font-medium">Employee</th>
+                                <th class="px-3 py-3 text-left font-medium">Department</th>
+                                <th v-if="hasSubDepartments" class="px-3 py-3 text-left font-medium">Sub Department</th>
+                                <th class="px-3 py-3 text-left font-medium">Date</th>
+                                <th class="px-3 py-3 text-left font-medium">Check-In</th>
+                                <th class="px-3 py-3 text-left font-medium">Check-Out</th>
+                                <th class="px-3 py-3 text-left font-medium">Check-In/Out Count</th>
+                                <th class="px-3 py-3 text-left font-medium">Penalty</th>
+                                <th class="px-3 py-3 text-left font-medium">Status</th>
+                                <th class="px-3 py-3 text-right font-medium">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="att in filteredRows" :key="att.id || (att.employee_id + att._date)" class="border-b border-white/5 hover:bg-white/5 transition-colors">
+                                <td class="px-3 py-3">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <div class="h-8 w-8 rounded-full flex items-center justify-center text-xs font-semibold bg-white/10 border border-white/15 shrink-0">{{ employeeInitials(att.employee) }}</div>
+                                        <div class="min-w-0">
+                                            <div class="text-white/90 font-medium truncate">{{ att.employee?.first_name }} {{ att.employee?.last_name }}</div>
+                                            <div class="text-[11px] text-white/45 truncate">{{ att.employee?.email || '—' }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-3 py-3 text-white/75">{{ att._dept }}</td>
+                                <td v-if="hasSubDepartments" class="px-3 py-3 text-white/75">{{ att._subDept }}</td>
+                                <td class="px-3 py-3 text-white/80 whitespace-nowrap">{{ formatFullDate(att._date) }}</td>
+                                <td class="px-3 py-3 text-white/80 font-mono">{{ formatTime(att.check_in) || '—' }}</td>
+                                <td class="px-3 py-3 text-white/80 font-mono">{{ formatTime(att.check_out) || '—' }}</td>
+                                <td class="px-3 py-3 text-white/80">{{ checkinCount(att) }} / {{ checkoutCount(att) }}</td>
+                                <td class="px-3 py-3">
+                                    <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] border" :class="penaltyValue(att) > 0 ? 'bg-red-500/20 text-red-300 border-red-500/30' : 'bg-white/10 text-white/60 border-white/15'" :title="penaltyTitle(att)">{{ penaltyLabel(att) }}</span>
+                                </td>
+                                <td class="px-3 py-3">
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium border" :class="statusChipClass(displayStatus(att))" :title="statusTitle(att)">
+                                        <span class="h-1.5 w-1.5 rounded-full mr-1.5" :class="statusDotClass(displayStatus(att))"></span>{{ displayStatus(att) }}
+                                    </span>
+                                </td>
+                                <td class="px-3 py-3 text-right">
+                                    <button v-if="!canRegularise(att)" disabled class="px-3 py-1.5 text-[11px] font-medium rounded-lg border border-white/10 text-white/40 cursor-not-allowed">{{ actionLabel(att) }}</button>
+                                    <button v-else @click="openRegulariseModal(att, att._date)" class="px-3 py-1.5 text-[11px] font-medium rounded-lg border border-white/20 text-white/80 hover:bg-white/10 transition">Regularise</button>
+                                </td>
+                            </tr>
+                            <tr v-if="!filteredRows.length">
+                                <td :colspan="hasSubDepartments ? 10 : 9" class="px-3 py-10 text-center text-white/50">No attendance data found for selected filters.</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </template>
@@ -309,8 +89,11 @@
     <Teleport to="body">
         <div v-if="showRegulariseModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
             @click.self="showRegulariseModal = false">
-            <div class="bg-gray-900 border border-white/15 rounded-xl w-full max-w-md p-6 shadow-2xl">
+            <div class="bg-white/10 backdrop-blur-2xl border border-white/15 rounded-lg w-full max-w-md p-6 shadow-2xl">
                 <h3 class="text-lg font-semibold text-white/90 mb-4">Regularise Attendance</h3>
+                <div v-if="regStore.usage.remaining === 0" class="mb-4 p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-red-300 text-sm">
+                    {{ regStore.usage.max }} regularization(s) already done for this month. You cannot submit more this month.
+                </div>
 
                 <div class="space-y-4">
                     <div class="text-xs text-white/50">
@@ -353,8 +136,8 @@
                         class="px-4 py-2 text-xs rounded-lg border border-white/15 text-white/60 hover:bg-white/10 transition">
                         Cancel
                     </button>
-                    <button @click="submitRegularise" :disabled="regulariseSubmitting || !regulariseForm.note"
-                        class="px-4 py-2 text-xs rounded-lg bg-blue-600 text-white hover:bg-blue-500 transition disabled:opacity-50">
+                    <button @click="submitRegularise" :disabled="regulariseSubmitting || !regulariseForm.note || regStore.usage.remaining === 0"
+                        class="px-4 py-2 text-xs font-medium rounded-lg bg-blue-500/80 text-white hover:bg-blue-500 disabled:opacity-40 transition">
                         {{ regulariseSubmitting ? 'Submitting...' : 'Submit Request' }}
                     </button>
                 </div>
@@ -364,13 +147,17 @@
 </template>
 
 <script setup>
-import { computed, reactive, onMounted, watch } from 'vue'
+import { computed, reactive, ref, onMounted, watch } from 'vue'
 import { useAttendanceStore } from '~/stores/organization/orgAttendance.store'
 import { useAttendanceRegularisationStore } from '~/stores/organization/attendanceRegularisation.store'
 import { useAuthStore } from '~/stores/shared/auth.store'
+import { useEmployeesStore } from '~/stores/organization/employee.store'
 
 const store = useAttendanceStore()
 const regStore = useAttendanceRegularisationStore()
+const employeesStore = useEmployeesStore()
+const auth = useAuthStore()
+const employeeDeptMap = ref({})
 
 const loading = computed(() => store.loading)
 const stats = computed(() => store.stats)
@@ -409,7 +196,7 @@ const month = ref({
     ][new Date().getMonth()]
 })
 const months = computed(() => {
-    const selectedYear = year.value.value
+    const selectedYear = Number(year.value?.value ?? year.value)
     const now = new Date()
     const currentYear = now.getFullYear()
     const currentMonthIndex = now.getMonth() // 0 = Jan
@@ -446,10 +233,33 @@ const months = computed(() => {
 watch(
     [year, month],
     async () => {
-        const param = `${year.value.value}-${month.value.value}`
-        await store.fetchMonthlyAttendance(param)
+        const y = year.value?.value ?? year.value
+        const m = month.value?.value ?? month.value
+        if (!y || !m) return
+        await store.fetchMonthlyAttendance(`${y}-${m}`)
     }
 )
+
+async function loadEmployeeDepartments() {
+  if (!auth.organization) return
+  try {
+    employeesStore.organization_id = auth.organization
+    employeesStore.page = 1
+    employeesStore.limit = 500
+    employeesStore.search = ''
+    employeesStore.department_id = null
+    await employeesStore.fetchEmployees()
+    const map = {}
+    for (const e of employeesStore.employees || []) {
+      const dept = e.department_name || e.departments?.[0]?.department?.name || ''
+      const sub = e.sub_department_name || ''
+      map[e.id] = { dept, sub }
+    }
+    employeeDeptMap.value = map
+  } catch (e) { console.error('[employee-attendance] loadEmployeeDepartments', e) }
+}
+onMounted(loadEmployeeDepartments)
+watch(() => auth.organization, (v) => { if (v) loadEmployeeDepartments() })
 
 /**
  * Expansion state
@@ -469,6 +279,108 @@ const toggleEmployee = (date, employeeId) => {
     const key = employeeKey(date, employeeId)
     expandedEmployees[key] = !expandedEmployees[key]
 }
+
+/** Filters */
+const filterEmployee = ref('all')
+const filterDepartment = ref('all')
+const filterSubDepartment = ref('all')
+const filterStartDate = ref('')
+const filterEndDate = ref('')
+const filterPenalty = ref('all')
+
+const allAttendanceRows = computed(() => (days.value || []).flatMap(d => (d.attendance || []).map(a => ({ ...a, _date: d.date }))))
+const employeeOptions = computed(() => {
+    const m = new Map()
+    allAttendanceRows.value.forEach(a => { const id = a.employee_id; if (id && !m.has(id)) m.set(id, { value: id, label: `${a.employee?.first_name || ''} ${a.employee?.last_name || ''}`.trim() || a.employee?.email || id }) })
+    return [{ value: 'all', label: 'All Employees' }, ...[...m.values()].sort((a,b)=>a.label.localeCompare(b.label))]
+})
+const deptFor = (att) => att.employee?.department_name || att.employee?.department?.name || att.department_name || employeeDeptMap.value[att.employee_id]?.dept || ''
+const subDeptFor = (att) => att.employee?.sub_department_name || att.employee?.subDepartment?.name || att.sub_department_name || employeeDeptMap.value[att.employee_id]?.sub || ''
+const departmentOptions = computed(() => {
+    const s = new Set(allAttendanceRows.value.map(a => deptFor(a)).filter(Boolean))
+    return [{ value: 'all', label: 'All Departments' }, ...[...s].sort().map(v => ({ value: v, label: v }))]
+})
+const subDepartmentOptions = computed(() => {
+    const s = new Set(allAttendanceRows.value.map(a => subDeptFor(a)).filter(Boolean))
+    return [{ value: 'all', label: 'All Sub Departments' }, ...[...s].sort().map(v => ({ value: v, label: v }))]
+})
+const hasSubDepartments = computed(() => subDepartmentOptions.value.length > 1)
+const penaltyOptions = [
+    { value: 'all', label: 'All Penalties' },
+    { value: 'with', label: 'With Penalty' },
+    { value: 'without', label: 'Without Penalty' },
+]
+
+function penaltyValue(att) {
+    const penalized = att?.is_penalized ?? att?.isPenalized ?? false
+    const days = Number(att?.penalty_days ?? att?.penaltyDays ?? 0) || 0
+    return penalized && days > 0 ? days : 0
+}
+function penaltyLabel(att) {
+    const days = penaltyValue(att)
+    if (!days) return '—'
+    return `${days} day${days === 1 ? '' : 's'}`
+}
+function penaltyTitle(att) {
+    if (!penaltyValue(att)) return ''
+    const reason = String(att?.penalty_reason ?? att?.penaltyReason ?? '').replace(/_/g, ' ').toLowerCase()
+    const type = String(att?.penalty_type ?? att?.penaltyType ?? '').replace(/_/g, ' ').toLowerCase()
+    return [reason, type].filter(Boolean).join(' · ')
+}
+function regStatus(att) {
+    return String(att?.regularisation_status ?? att?.regularisationStatus ?? '').toUpperCase()
+}
+function displayStatus(att) {
+    const rs = regStatus(att)
+    if (rs === 'PENDING') return 'PENDING'
+    if (rs === 'APPROVED') return 'REGULARISED'
+    if (rs === 'REJECTED') return 'REJECTED'
+    if (rs === 'CANCELLED') return 'CANCELLED'
+    if (String(att?.mode || '').toUpperCase() === 'ON_DUTY') return 'ON DUTY'
+    return att?.status || 'PENDING'
+}
+function statusTitle(att) {
+    const minutes = Number(att?.late_arrival_minutes ?? att?.lateArrivalMinutes ?? 0) || 0
+    return minutes > 0 ? `Late by ${minutes} min` : ''
+}
+function canRegularise(att) {
+    const rs = regStatus(att)
+    if (rs === 'PENDING' || rs === 'APPROVED') return false
+    if (att?.status === 'REGULARISED') return false
+    if (String(att?.mode || '').toUpperCase() === 'ON_DUTY') return false
+    return true
+}
+function actionLabel(att) {
+    const rs = regStatus(att)
+    if (rs === 'PENDING') return 'Requested'
+    if (rs === 'APPROVED' || att?.status === 'REGULARISED') return 'Regularised'
+    return 'Regularise'
+}
+function checkinCount(att) { return (att?.logs || []).filter(l => l.type === 'CHECK_IN').length }
+function checkoutCount(att) { return (att?.logs || []).filter(l => l.type === 'CHECK_OUT').length }
+
+const filteredRows = computed(() => {
+    return (days.value || []).flatMap(day => {
+        if (filterStartDate.value && day.date < filterStartDate.value) return []
+        if (filterEndDate.value && day.date > filterEndDate.value) return []
+        return (day.attendance || []).filter(att => {
+            if (filterEmployee.value !== 'all' && att.employee_id !== filterEmployee.value) return false
+            const dept = deptFor(att)
+            const sub = subDeptFor(att)
+            if (filterDepartment.value !== 'all' && dept !== filterDepartment.value) return false
+            if (filterSubDepartment.value !== 'all' && sub !== filterSubDepartment.value) return false
+            const p = penaltyValue(att)
+            if (filterPenalty.value === 'with' && p <= 0) return false
+            if (filterPenalty.value === 'without' && p > 0) return false
+            return true
+        }).map(att => ({
+            ...att,
+            _date: day.date,
+            _dept: deptFor(att) || '—',
+            _subDept: subDeptFor(att) || '—',
+        }))
+    }).sort((a,b) => (b._date || '').localeCompare(a._date || ''))
+})
 
 /**
  * Regularise modal
@@ -511,7 +423,7 @@ const fetchAttendancePolicy = async () => {
     }
 }
 
-const openRegulariseModal = (att, date) => {
+const openRegulariseModal = async (att, date) => {
     regulariseTarget.value = { employeeName: att.employee_name || att.employee_id, date }
     regulariseForm.attendance_id = att.id || ''
     regulariseForm.date = date
@@ -519,15 +431,27 @@ const openRegulariseModal = (att, date) => {
     regulariseForm.requested_in_time = ''
     regulariseForm.requested_out_time = ''
     regulariseForm.note = ''
+    await regStore.fetchUsage({ month: date?.slice(0,7) }).catch(()=>{})
     showRegulariseModal.value = true
 }
 
+const toast = useToast()
 const submitRegularise = async () => {
+    if (regStore.usage.remaining === 0) {
+        toast?.error?.({ title: `${regStore.usage.max} regularization(s) already done for this month`, timeout: 3000 })
+        return
+    }
     regulariseSubmitting.value = true
     try {
         const result = await regStore.submitRegularisation({ ...regulariseForm })
         if (result.success) {
             showRegulariseModal.value = false
+            toast?.success?.({ title: 'Regularization request submitted', timeout: 2500 })
+            const y = year.value?.value ?? year.value
+            const m = month.value?.value ?? month.value
+            if (y && m) await store.fetchMonthlyAttendance(`${y}-${m}`)
+        } else {
+            toast?.error?.({ title: result.error || 'Failed to submit regularization', timeout: 3500 })
         }
     } finally {
         regulariseSubmitting.value = false
@@ -610,6 +534,23 @@ const statusChipClass = (status) => {
             return 'border-orange-400/60 bg-orange-500/10 text-orange-100'
         case 'ABSENT':
             return 'border-rose-400/60 bg-rose-500/10 text-rose-100'
+        case 'REGULARISED':
+            return 'border-sky-400/60 bg-sky-500/10 text-sky-100'
+        case 'PENDING':
+            return 'border-amber-400/60 bg-amber-500/10 text-amber-100'
+        case 'REJECTED':
+            return 'border-rose-400/60 bg-rose-500/10 text-rose-100'
+        case 'CANCELLED':
+            return 'border-white/30 bg-white/10 text-white/70'
+        case 'LEAVE':
+            return 'border-violet-400/60 bg-violet-500/10 text-violet-100'
+        case 'HOLIDAY':
+            return 'border-cyan-400/60 bg-cyan-500/10 text-cyan-100'
+        case 'WEEKLY_OFF':
+        case 'WEEK_OFF':
+            return 'border-fuchsia-400/60 bg-fuchsia-500/10 text-fuchsia-100'
+        case 'ON DUTY':
+            return 'border-sky-400/60 bg-sky-500/10 text-sky-100'
         default:
             return 'border-white/40 bg-white/10 text-white'
     }
@@ -625,13 +566,30 @@ const statusDotClass = (status) => {
             return 'bg-orange-400'
         case 'ABSENT':
             return 'bg-rose-400'
+        case 'REGULARISED':
+            return 'bg-sky-400'
+        case 'PENDING':
+            return 'bg-amber-400'
+        case 'REJECTED':
+            return 'bg-rose-400'
+        case 'CANCELLED':
+            return 'bg-white/70'
+        case 'LEAVE':
+            return 'bg-violet-400'
+        case 'HOLIDAY':
+            return 'bg-cyan-400'
+        case 'WEEKLY_OFF':
+        case 'WEEK_OFF':
+            return 'bg-fuchsia-400'
+        case 'ON DUTY':
+            return 'bg-sky-400'
         default:
             return 'bg-white'
     }
 }
 
 const dayPresentCount = (day) =>
-    day.attendance.filter(a => a.status === 'PRESENT' || a.status === 'HALF_DAY' || a.status === 'LATE').length
+    day.attendance.filter(a => a.status === 'PRESENT' || a.status === 'HALF_DAY' || a.status === 'LATE' || String(a.mode || '').toUpperCase() === 'ON_DUTY').length
 
 const dayAbsentCount = (day) =>
     day.attendance.filter(a => a.status === 'ABSENT').length
@@ -648,10 +606,7 @@ const attendanceRate = computed(() => {
     return Math.round(stats.value.attendance_rate)
 })
 
-const sortedDays = computed(() => {
-    if (!Array.isArray(days.value)) return []
-    return days.value
-})
+// table uses filteredRows directly
 
 const bestEmployeeName = computed(() => {
     const id = store.stats?.best_attendance_employee
@@ -662,10 +617,12 @@ const bestEmployeeName = computed(() => {
 })
 
 onMounted(async () => {
-    const param = `${year.value.value}-${month.value.value}`
+    const y = year.value?.value ?? year.value
+    const m = month.value?.value ?? month.value
     await Promise.all([
-        store.fetchMonthlyAttendance(param),
+        y && m ? store.fetchMonthlyAttendance(`${y}-${m}`) : Promise.resolve(),
         fetchAttendancePolicy(),
+        regStore.fetchUsage({ month: `${y}-${String(m).padStart(2,'0')}` }).catch(()=>{}),
     ])
 });
 </script>

@@ -3,7 +3,10 @@
     <div class="p-2 h-[calc(100vh-4rem)] overflow-y-scroll flex flex-col gap-2">
       <!-- Header -->
       <div class="rounded-lg p-5 bg-white/10 border h-16 border-white/15 backdrop-blur-xl shadow-lg flex items-center justify-between">
-        <h2 class="text-lg font-semibold uppercase text-white/90">Approval Flows</h2>
+        <div>
+          <h2 class="text-lg font-semibold uppercase text-white/90">Approval Flows</h2>
+          <p class="text-xs text-white/55">Configure multi-level approval chains per request type.</p>
+        </div>
         <div class="flex items-center gap-2">
           <UiButton @click="openCreate" color="#4aff7a" text="Add Flow" prepend-icon="ion:add-circle" />
           <UiButton @click="load" color="#fff" text="Reload" prepend-icon="ion:refresh" :loading="approvalStore.loading" />
@@ -11,13 +14,8 @@
       </div>
 
       <!-- Tabs -->
-      <div class="flex gap-1 bg-white/5 rounded-lg p-1 border border-white/10">
-        <button v-for="tab in entityTabs" :key="tab.value"
-          @click="activeTab = tab.value"
-          class="flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200"
-          :class="activeTab === tab.value ? 'bg-white/15 text-white/90' : 'text-white/50 hover:text-white/70'">
-          {{ tab.label }}
-        </button>
+      <div class="overflow-x-auto shrink-0">
+        <UiTabs v-model="activeTabIndex" :tabs="entityTabItems" color="#4aff7a" />
       </div>
 
       <!-- Loading -->
@@ -82,10 +80,9 @@
           <label class="block text-xs font-medium text-white/60 mb-1">Entity Type</label>
           <select v-model="approvalStore.form.entity_type"
             class="w-full bg-white/10 border border-white/15 rounded-lg px-3 py-2 text-sm text-white/80 focus:outline-none focus:border-white/30">
-            <option value="LEAVE">Leave</option>
-            <option value="REGULARISATION">Regularisation</option>
-            <option value="WORKDAY">Workday</option>
-            <option value="EXIT">Exit</option>
+            <option v-for="tab in entityTabs" :key="tab.value" :value="tab.value" class="bg-slate-900 text-white">
+              {{ tab.label }}
+            </option>
           </select>
         </div>
 
@@ -159,23 +156,59 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useApprovalStore } from '~/stores/organization/approval.store'
 
 definePageMeta({ layout: 'organization' })
 
+const route = useRoute()
+const router = useRouter()
 const approvalStore = useApprovalStore()
-
-const activeTab = ref('LEAVE')
-const showDrawer = ref(false)
-const editingFlow = ref(null)
 
 const entityTabs = [
   { label: 'Leave', value: 'LEAVE' },
+  { label: 'Leave Encashment', value: 'LEAVE_ENCASHMENT' },
+  { label: 'Comp Offs', value: 'COMP_OFF' },
   { label: 'Regularisation', value: 'REGULARISATION' },
+  { label: 'WFH/OD', value: 'WFH_OD' },
+  { label: 'Remote Clock In', value: 'REMOTE_CLOCK_IN' },
+  { label: 'Partial Day', value: 'PARTIAL_DAY' },
+  { label: 'Overtime', value: 'OVERTIME' },
+  { label: 'Shift & Weekly Off', value: 'SHIFT_WEEKLY_OFF' },
   { label: 'Workday', value: 'WORKDAY' },
   { label: 'Exit', value: 'EXIT' },
 ]
+
+const validEntityTypes = new Set(entityTabs.map((t) => t.value))
+const typeFromQuery = (value) => {
+  const raw = String(Array.isArray(value) ? value[0] : value || '').toUpperCase()
+  return validEntityTypes.has(raw) ? raw : 'LEAVE'
+}
+
+const activeTab = ref(typeFromQuery(route.query.type))
+const showDrawer = ref(false)
+const editingFlow = ref(null)
+
+const entityTabItems = computed(() => entityTabs.map((t) => ({ label: t.label })))
+const activeTabIndex = computed({
+  get: () => Math.max(0, entityTabs.findIndex((t) => t.value === activeTab.value)),
+  set: (idx) => {
+    const next = entityTabs[idx]
+    if (next) activeTab.value = next.value
+  },
+})
+
+watch(() => route.query.type, (type) => {
+  const next = typeFromQuery(type)
+  if (activeTab.value !== next) activeTab.value = next
+})
+
+watch(activeTab, (type) => {
+  const current = typeFromQuery(route.query.type)
+  if (current === type) return
+  router.replace({ query: { ...route.query, type } })
+})
 
 const activeTabLabel = computed(() => entityTabs.find((t) => t.value === activeTab.value)?.label || activeTab.value)
 

@@ -29,7 +29,8 @@ export async function fetchPublicIp() {
         const data = await res.json()
         return data.ip || null
     } catch (e) {
-        console.error('IP fetch failed', e)
+        // Non-fatal: external IP lookup is best-effort (fails offline/proxied).
+        console.warn('[client-info] IP fetch failed', e)
         return null
     }
 }

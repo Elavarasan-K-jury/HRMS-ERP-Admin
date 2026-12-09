@@ -2,13 +2,10 @@
     <div class="flex flex-col gap-3" data-testid="ttp-alloc-root">
         <!-- Header -->
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-                <h3 class="text-lg font-semibold text-white">Time Tracking Policy Allocation</h3>
-                <p class="text-xs text-white/45 mt-0.5">
-                    Each employee's current explicit time tracking policy assignment. Employees without an explicit
-                    assignment fall back to the organization default (not shown here as an explicit policy).
-                </p>
-            </div>
+            <p class="text-xs text-white/50 max-w-2xl">
+                Each employee's current explicit time tracking policy assignment. Employees without an explicit
+                assignment fall back to the organization default (not shown here as an explicit policy).
+            </p>
             <div class="flex items-center gap-2">
                 <span class="text-xs text-white/50 bg-white/10 px-2 py-0.5 rounded">{{ total }} employee<span
                         v-if="total !== 1">s</span></span>

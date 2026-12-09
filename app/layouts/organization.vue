@@ -1,6 +1,6 @@
 <template>
-    <!-- Dynamic Background from themeStore.bgColor -->
     <div class="relative min-h-screen overflow-hidden" :style="{ backgroundColor: themeStore.bgColor }">
+        <!-- Dynamic Background from themeStore.bgColor -->
         <!-- Powered by -->
         <div v-if="!preloader" class="pointer-events-none absolute bottom-2 right-2 z-[100]">
             <a href="https://www.jurysoft.com" target="_blank" rel="noopener noreferrer" class="pointer-events-auto group inline-flex items-center gap-1.5 rounded-full

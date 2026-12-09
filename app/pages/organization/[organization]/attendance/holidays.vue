@@ -74,6 +74,11 @@
                                         <Icon name="ion:people-outline" class="inline mr-1" />
                                         {{ employeeCount }} Employees
                                     </button>
+                                    <span class="ml-2 text-[11px] text-white/50">
+                                        {{ Number(selectedPolicy?.max_restricted_per_year) > 0
+                                            ? `Max ${selectedPolicy.max_restricted_per_year} restricted holidays/year`
+                                            : 'No restricted holiday limit' }}
+                                    </span>
                                 </div>
                                 <div class="flex items-center gap-2">
                                     <UiButton @click="openAddHolidayRow" color="#4aff7a" text="+ Add Holiday"
@@ -252,6 +257,15 @@
                     <input v-model="policyStore.name" type="text" placeholder="e.g. Holiday List"
                         class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-emerald-400/60" />
                 </div>
+                <div>
+                    <label class="block text-xs font-semibold text-white/70 mb-1 uppercase tracking-wide">Max Restricted
+                        Holidays / Year</label>
+                    <input v-model.number="policyStore.max_restricted_per_year" type="number" min="0"
+                        placeholder="0 = no limit"
+                        class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-emerald-400/60" />
+                    <p class="mt-1 text-[11px] text-white/45">Optional holidays an employee may avail per year. Extra
+                        restricted holidays become LOP. 0 = no limit.</p>
+                </div>
             </div>
             <template #footer>
                 <UiButton @click="createPolicyModal = false" color="#fff" text="Cancel" size="sm" />
@@ -276,6 +290,15 @@
                         <option :value="true">Active</option>
                         <option :value="false">Inactive</option>
                     </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-white/70 mb-1.5 uppercase tracking-wide">Max
+                        Restricted Holidays / Year</label>
+                    <input v-model.number="editPolicyForm.max_restricted_per_year" type="number" min="0"
+                        placeholder="0 = no limit"
+                        class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-emerald-400/60" />
+                    <p class="mt-1 text-[11px] text-white/45">Optional holidays an employee may avail per year. Extra
+                        restricted holidays become LOP. 0 = no limit.</p>
                 </div>
             </div>
             <template #footer>
@@ -392,7 +415,7 @@ const createPolicyModal = ref(false)
 const editPolicyDrawer = ref(false)
 const deletePolicyModal = ref(false)
 const editPolicySaving = ref(false)
-const editPolicyForm = ref({ name: '', is_active: true })
+const editPolicyForm = ref({ name: '', is_active: true, max_restricted_per_year: 0 })
 
 // Policy action menu
 const policyMenuOpen = ref(false)
@@ -584,6 +607,7 @@ const handlePolicyMenuEdit = () => {
     editPolicyForm.value = {
         name: selectedPolicy.value.name,
         is_active: selectedPolicy.value.is_active,
+        max_restricted_per_year: Number(selectedPolicy.value.max_restricted_per_year) || 0,
     }
     editPolicyDrawer.value = true
 }
@@ -602,6 +626,7 @@ const handleUpdatePolicy = async () => {
     try {
         policyStore.name = editPolicyForm.value.name
         policyStore.is_active = editPolicyForm.value.is_active
+        policyStore.max_restricted_per_year = Number(editPolicyForm.value.max_restricted_per_year) || 0
         const result = await policyStore.updatePolicy(policyStore.selected_policy_id)
         if (result) editPolicyDrawer.value = false
     } finally {

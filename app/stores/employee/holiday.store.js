@@ -24,13 +24,35 @@ export const useHolidayStore = defineStore('holidayPublic', {
             this.error = null
 
             try {
-                const { data } = await $api.get('/holidays', {
-                    params: {
-                        organization_id: auth.organization
-                    }
-                })
+                // Prefer the employee's assigned holiday policy (org-wide fallback
+                // for admin scopes / employees without an assignment).
+                const employeeId = auth.employee || auth.user?.id || ''
+                let policyId = ''
+                if (employeeId && /^[a-f0-9]{24}$/i.test(String(employeeId))) {
+                    try {
+                        const { data } = await $api.get(`/employees/${employeeId}/holiday-policy`, {
+                            params: { organization_id: auth.organization }
+                        })
+                        policyId = data?.assignment?.policy_id || ''
+                    } catch { /* no assignment → org-wide */ }
+                }
 
-                this.holidays = data.holidays || []
+                const params = { organization_id: auth.organization }
+                if (policyId) params.policy_id = policyId
+                const { data } = await $api.get('/holidays', { params })
+
+                let list = data.holidays || []
+                if (policyId) {
+                    list = list.filter(h => !h.policy_id || h.policy_id === policyId)
+                }
+                // De-dupe defensive (API may return legacy/duplicate rows).
+                const seen = new Set()
+                this.holidays = list.filter(h => {
+                    const key = `${String(h.date).slice(0, 10)}|${h.name}|${h.policy_id || ''}`
+                    if (seen.has(key)) return false
+                    seen.add(key)
+                    return true
+                })
 
                 // sync upcoming holiday
                 this.computeUpcomingHoliday()
