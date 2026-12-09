@@ -3,7 +3,10 @@
     <div class="p-2 h-[calc(100vh-4rem)] overflow-y-scroll flex flex-col gap-2">
       <!-- Header -->
       <div class="rounded-lg p-5 bg-white/10 border h-16 border-white/15 backdrop-blur-xl shadow-lg flex items-center justify-between">
-        <h2 class="text-lg font-semibold uppercase text-white/90">Approval Flows</h2>
+        <div>
+          <h2 class="text-lg font-semibold uppercase text-white/90">Approval Flows</h2>
+          <p class="text-xs text-white/55">Configure multi-level approval chains per request type.</p>
+        </div>
         <div class="flex items-center gap-2">
           <UiButton @click="openCreate" color="#4aff7a" text="Add Flow" prepend-icon="ion:add-circle" />
           <UiButton @click="load" color="#fff" text="Reload" prepend-icon="ion:refresh" :loading="approvalStore.loading" />
@@ -11,13 +14,8 @@
       </div>
 
       <!-- Tabs -->
-      <div class="flex gap-1 bg-white/5 rounded-lg p-1 border border-white/10">
-        <button v-for="tab in entityTabs" :key="tab.value"
-          @click="activeTab = tab.value"
-          class="flex-1 px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200"
-          :class="activeTab === tab.value ? 'bg-white/15 text-white/90' : 'text-white/50 hover:text-white/70'">
-          {{ tab.label }}
-        </button>
+      <div class="overflow-x-auto shrink-0">
+        <UiTabs v-model="activeTabIndex" :tabs="entityTabItems" color="#4aff7a" />
       </div>
 
       <!-- Loading -->
@@ -191,6 +189,15 @@ const typeFromQuery = (value) => {
 const activeTab = ref(typeFromQuery(route.query.type))
 const showDrawer = ref(false)
 const editingFlow = ref(null)
+
+const entityTabItems = computed(() => entityTabs.map((t) => ({ label: t.label })))
+const activeTabIndex = computed({
+  get: () => Math.max(0, entityTabs.findIndex((t) => t.value === activeTab.value)),
+  set: (idx) => {
+    const next = entityTabs[idx]
+    if (next) activeTab.value = next.value
+  },
+})
 
 watch(() => route.query.type, (type) => {
   const next = typeFromQuery(type)

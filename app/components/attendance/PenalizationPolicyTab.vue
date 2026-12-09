@@ -1,25 +1,14 @@
 <template>
   <div class="flex flex-col gap-3" data-testid="penalization-policy-tab">
-    <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-      <div>
-        <p class="text-xs uppercase tracking-[0.24em] text-white/50 font-semibold">Attendance</p>
-        <h2 class="text-xl md:text-2xl font-semibold text-white">Penalization Policy</h2>
-        <p class="text-xs text-white/55 mt-1">Configure penalization rules for your organization.</p>
-      </div>
-      <button type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#5b4bb5] text-sm font-semibold text-white hover:brightness-110 transition-colors shadow-[0_4px_14px_rgba(91,75,181,0.45)]" @click="openCreate">
-        <Icon name="ion:add-circle" class="w-4 h-4" />
-        <span>Add Penalization Policy</span>
-      </button>
+    <div class="flex items-center justify-between gap-3">
+      <p class="text-xs text-white/50">Configure penalization rules for your organization.</p>
+      <UiButton color="#4aff7a" text="Add Penalization Policy" prepend-icon="ion:add-circle" size="sm" @click="openCreate" />
     </div>
-
-
-
-    <div class="border-t border-white/10 my-1"></div>
 
     <!-- Policy list -->
     <div class="flex flex-col gap-3">
       <div class="grid grid-cols-1 lg:grid-cols-[22%_minmax(0,1fr)_22%] gap-3 items-start">
-        <div class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
+        <div class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl overflow-hidden">
           <div class="p-3 border-b border-white/10">
             <FormInput v-model="generalSearch" placeholder="Search policies..." size="sm" color="#fff" prepend-icon="lucide:search" clearable />
           </div>
@@ -29,7 +18,7 @@
               :key="p.id"
               type="button"
               class="w-full text-left px-3 py-2.5 rounded-lg border-l-2 transition-colors"
-              :class="selectedGeneralId===p.id ? 'bg-white/10 border-l-[#7bbcff]' : 'border-l-transparent hover:bg-white/5'"
+              :class="selectedGeneralId===p.id ? 'bg-white/10 border-l-emerald-400' : 'border-l-transparent hover:bg-white/5'"
               @click="selectedGeneralId=p.id"
             >
               <div class="flex items-center justify-between gap-2">
@@ -43,24 +32,51 @@
         </div>
 
         <!-- Column 2: Summary / Employees -->
-        <div class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
+        <div class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl overflow-hidden">
           <div class="px-4 pt-4 pb-3 border-b border-white/10">
             <p class="text-xs uppercase tracking-[0.24em] text-white/50 font-semibold">Penalization Policy</p>
             <h3 class="text-lg font-semibold text-white mt-1">{{ selectedGeneralPolicy?.name || 'Select a policy' }}</h3>
           </div>
           <div class="px-4 pt-3 border-b border-white/10">
             <div class="flex gap-4">
-              <button type="button" class="pb-3 text-sm font-medium border-b-2 transition-colors" :class="generalTab==='summary' ? 'text-white border-[#7bbcff]' : 'text-white/55 border-transparent hover:text-white/80'" @click="generalTab='summary'">Summary</button>
-              <button type="button" class="pb-3 text-sm font-medium border-b-2 transition-colors" :class="generalTab==='employees' ? 'text-white border-[#7bbcff]' : 'text-white/55 border-transparent hover:text-white/80'" @click="generalTab='employees'">Employees</button>
+              <button type="button" class="pb-3 text-sm font-medium border-b-2 transition-colors" :class="generalTab==='summary' ? 'text-white border-emerald-400' : 'text-white/55 border-transparent hover:text-white/80'" @click="generalTab='summary'">Summary</button>
+              <button type="button" class="pb-3 text-sm font-medium border-b-2 transition-colors" :class="generalTab==='employees' ? 'text-white border-emerald-400' : 'text-white/55 border-transparent hover:text-white/80'" @click="generalTab='employees'">Employees</button>
             </div>
           </div>
           <div class="p-4">
             <template v-if="selectedGeneralPolicy">
               <div v-if="generalTab==='summary'" class="flex flex-col gap-4">
-                <div class="flex justify-end gap-2">
-                  <button type="button" class="p-2 rounded-lg border border-white/15 text-white/70 hover:bg-white/10 hover:text-white transition-colors" title="View" aria-label="View" @click="viewPolicy"><Icon name="ion:eye-outline" class="w-4 h-4" /></button>
-                  <button type="button" class="p-2 rounded-lg border border-white/15 text-white/70 hover:bg-white/10 hover:text-white transition-colors" title="Edit" aria-label="Edit" @click="editPolicy"><Icon name="ion:create-outline" class="w-4 h-4" /></button>
-                  <button type="button" class="p-2 rounded-lg border border-red-400/30 text-red-300 hover:bg-red-500/10 transition-colors" title="Delete" aria-label="Delete" @click="deletePolicy"><Icon name="ion:trash-outline" class="w-4 h-4" /></button>
+                <div class="flex justify-end">
+                  <div class="relative" @click.stop>
+                    <button type="button"
+                      class="p-1.5 rounded-lg transition-colors"
+                      :class="actionMenuOpen ? 'bg-white/15 text-white' : 'text-white/50 hover:text-white hover:bg-white/10'"
+                      title="Actions" aria-label="Actions"
+                      @click="actionMenuOpen = !actionMenuOpen">
+                      <Icon name="ion:ellipsis-vertical" class="w-4 h-4" />
+                    </button>
+                    <div v-if="actionMenuOpen"
+                      class="absolute right-0 top-full mt-1 w-40 rounded-lg bg-[#1a1d27] border border-white/15 shadow-xl z-50 py-1">
+                      <button type="button"
+                        class="w-full text-left px-3 py-2 text-sm text-white/80 hover:bg-white/10 transition-colors flex items-center gap-2"
+                        @click="viewPolicy">
+                        <Icon name="ion:eye-outline" class="w-3.5 h-3.5" />
+                        View
+                      </button>
+                      <button type="button"
+                        class="w-full text-left px-3 py-2 text-sm text-white/80 hover:bg-white/10 transition-colors flex items-center gap-2"
+                        @click="editPolicy">
+                        <Icon name="ion:create-outline" class="w-3.5 h-3.5" />
+                        Edit
+                      </button>
+                      <button type="button"
+                        class="w-full text-left px-3 py-2 text-sm text-rose-400 hover:bg-rose-500/10 transition-colors flex items-center gap-2"
+                        @click="deletePolicy">
+                        <Icon name="ion:trash" class="w-3.5 h-3.5" />
+                        Delete
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 <div class="divide-y divide-white/10 text-sm">
@@ -128,7 +144,7 @@
         </div>
 
         <!-- Column 3: Info -->
-        <div class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl p-4">
+        <div class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl p-4">
           <div class="text-sm font-medium text-white/85 mb-2">Policy Allocation</div>
           <p class="text-xs text-white/55 leading-relaxed">Assign this policy to employees or groups from the allocation settings.</p>
         </div>
@@ -137,18 +153,19 @@
 
     <PenalizationReasonModal
       v-model="showReasonModal"
+      v-model:policy-name="draft.name"
       :initial-selected="draft.reasons"
       :disabled-ids="disabledReasonIds"
       :submitting="creatingPolicy"
       @continue="onReasonsContinue"
     />
 
-    <PenalizationPolicyView v-model="showPolicyView" :policy-id="viewPolicyId" :policy="selectedGeneralPolicy" :start-in-edit="viewStartEdit" @saved="onPolicySaved" />
+    <PenalizationPolicyView v-model="showPolicyView" :policy-id="viewPolicyId" :policy="viewPolicyOverride || selectedGeneralPolicy" :start-in-edit="viewStartEdit" @saved="onPolicySaved" />
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { PENALIZATION_REASONS } from '~/constants/penalization'
 import PenalizationReasonModal from './PenalizationReasonModal.vue'
 import PenalizationPolicyView from './PenalizationPolicyView.vue'
@@ -157,6 +174,7 @@ import { useAuthStore } from '~/stores/shared/auth.store'
 import { usePenalizationPolicyStore } from '~/stores/organization/penalizationPolicy.store'
 
 const showReasonModal = ref(false)
+const actionMenuOpen = ref(false)
 const draft = ref({ id: null, name: 'Penalization Policy', reasons: [], rules: {}, effectiveFrom: new Date().toISOString().slice(0,10), deductionMode:'LOSS_OF_PAY', bufferDays:3, status:'Active' })
 const selectedGeneralId = ref(null)
 const generalTab = ref('summary')
@@ -164,6 +182,7 @@ const generalSearch = ref('')
 const employeeSearch = ref('')
 const showPolicyView = ref(false)
 const viewPolicyId = ref('')
+const viewPolicyOverride = ref(null)
 const viewStartEdit = ref(false)
 const employeesStore = useEmployeesStore()
 const policyStore = usePenalizationPolicyStore()
@@ -215,7 +234,7 @@ const normalizeEmployee = (e) => {
     id: e.id || e._id || e.employee_id,
     name,
     employeeNumber: e.employee_code || e.employeeNumber || e.code || '—',
-    jobTitle: e.employee_designation?.name || e.designation?.name || e.job_title || e.jobTitle || '—',
+    jobTitle: e.employee_designation?.name || e.designation?.name || (typeof e.designation === 'string' ? e.designation : '') || e.job_title || e.jobTitle || '—',
     reportingTo: reporting || '—',
     department: dept || '—',
     location: location || '—',
@@ -242,7 +261,7 @@ async function loadPolicyEmployees() {
     if (p.is_default) rows = rows.filter(r => !r.policy_id) // default applies to employees without explicit assignment
     policyEmployeesData.value = rows.map(r => normalizeEmployee({
       id: r.employee_id, employee_id: r.employee_id, first_name: r.employee_name, display_name: r.employee_name, full_name: r.employee_name,
-      employee_code: r.employee_number, job_title: r.designation, reporting_to_name: r.reporting_to, department_name: r.department, location_name: r.location,
+      employee_code: r.employee_number, designation: { name: r.designation || r.job_title || '' }, job_title: r.job_title || r.designation, reporting_to_name: r.reporting_to, department_name: r.department, location_name: r.location,
     }))
     if (p) p.employeeCount = Number(p.is_default ? policyEmployeesData.value.length : (data?.total ?? policyEmployeesData.value.length))
   } catch (e) {
@@ -252,10 +271,11 @@ async function loadPolicyEmployees() {
 }
 
 function openCreate() {
-  draft.value = { id:null, name:'New Penalization Policy', reasons:[], rules:{}, effectiveFrom:new Date().toISOString().slice(0,10), deductionMode:'LOSS_OF_PAY', bufferDays:3, status:'DRAFT', employees:[], employeeCount:0 }
+  draft.value = { id:null, name:'', reasons:[], rules:{}, effectiveFrom:new Date().toISOString().slice(0,10), deductionMode:'LOSS_OF_PAY', bufferDays:3, status:'DRAFT', employees:[], employeeCount:0 }
   showReasonModal.value = true
 }
 const creatingPolicy = ref(false)
+const pendingCreatedId = ref('')
 async function onReasonsContinue(selectedIds) {
   if (creatingPolicy.value) return
   creatingPolicy.value = true
@@ -263,7 +283,7 @@ async function onReasonsContinue(selectedIds) {
     const payload = {
       name: draft.value.name || 'New Penalization Policy',
       description: draft.value.description || '',
-      status: 'DRAFT',
+      status: 'ACTIVE',
       is_default: false,
       effective_from: draft.value.effectiveFrom || '',
       deduction_mode: draft.value.deductionMode || 'LOSS_OF_PAY',
@@ -273,10 +293,16 @@ async function onReasonsContinue(selectedIds) {
       is_active: true,
     }
     const created = await policyStore.savePolicy(payload)
+    if (!created?.id) {
+      toast?.error?.({ title:'Error', message:'The policy was not created. Please try again.', timeout:3000 })
+      return
+    }
     await loadPolicies()
-    selectedGeneralId.value = created?.id || policyStore.policies[0]?.id
-    viewPolicyId.value = selectedGeneralId.value
+    selectedGeneralId.value = created.id
+    viewPolicyId.value = created.id
+    viewPolicyOverride.value = created
     viewStartEdit.value = true
+    pendingCreatedId.value = created.id
     showReasonModal.value = false
     showPolicyView.value = true
     toast?.success?.({ title:'Penalization policy created', timeout:3000 })
@@ -285,18 +311,39 @@ async function onReasonsContinue(selectedIds) {
   } finally { creatingPolicy.value = false }
 }
 function viewPolicy() {
+  actionMenuOpen.value = false
   const p = selectedGeneralPolicy.value; if (!p) return
+  viewPolicyOverride.value = null
   viewPolicyId.value = p.id; viewStartEdit.value = false; showPolicyView.value = true
 }
 function editPolicy() {
+  actionMenuOpen.value = false
   const p = selectedGeneralPolicy.value; if (!p) return
+  viewPolicyOverride.value = null
   viewPolicyId.value = p.id; viewStartEdit.value = true; showPolicyView.value = true
 }
 async function onPolicySaved(saved) {
+  if (saved?.id && pendingCreatedId.value === saved.id) pendingCreatedId.value = ''
+  viewPolicyOverride.value = null
   await loadPolicies()
   if (saved?.id) selectedGeneralId.value = saved.id
 }
+watch(showPolicyView, async (open) => {
+  if (open) return
+  viewPolicyOverride.value = null
+  if (!pendingCreatedId.value) return
+  const id = pendingCreatedId.value
+  pendingCreatedId.value = ''
+  try {
+    await policyStore.archivePolicy(id)
+    await loadPolicies()
+    selectedGeneralId.value = generalPolicies.value[0]?.id || null
+  } catch (e) {
+    console.error('[penalization-policy] cleanup unsaved draft', e)
+  }
+})
 async function deletePolicy() {
+  actionMenuOpen.value = false
   const p = selectedGeneralPolicy.value
   if (!p || p.is_default || p.id === defaultGeneralId.value) return
   if (!window.confirm(`Delete "${p.name}"?`)) return
@@ -314,7 +361,14 @@ async function loadPolicies() {
   try { await policyStore.fetchPolicies() }
   catch (e) { console.error('[penalization-policy] loadPolicies', e) }
 }
-onMounted(async () => { await loadPolicies(); if (!selectedGeneralId.value) selectedGeneralId.value = generalPolicies.value[0]?.id || null; await loadPolicyEmployees() })
+const closeActionMenu = () => { actionMenuOpen.value = false }
+onMounted(async () => {
+  document.addEventListener('click', closeActionMenu)
+  await loadPolicies()
+  if (!selectedGeneralId.value) selectedGeneralId.value = generalPolicies.value[0]?.id || null
+  await loadPolicyEmployees()
+})
+onBeforeUnmount(() => document.removeEventListener('click', closeActionMenu))
 watch(() => auth.organization, async (v) => { if (v) { await loadPolicies(); await loadPolicyEmployees() } })
 watch(generalPolicies, (list) => {
   if (!list.length) { selectedGeneralId.value = null; return }

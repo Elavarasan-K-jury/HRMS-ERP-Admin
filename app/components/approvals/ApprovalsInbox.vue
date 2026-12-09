@@ -19,6 +19,18 @@
           class="ml-1 inline-flex min-w-[18px] h-[18px] px-1 items-center justify-center rounded-lg bg-red-500/80 text-white text-[10px] align-middle">
           {{ compOffTotal }}
         </span>
+        <span v-else-if="tab.value === 'WFH_OD' && workdayOdTotal > 0"
+          class="ml-1 inline-flex min-w-[18px] h-[18px] px-1 items-center justify-center rounded-lg bg-red-500/80 text-white text-[10px] align-middle">
+          {{ workdayOdTotal }}
+        </span>
+        <span v-else-if="tab.value === 'PARTIAL_DAY' && partialDayTotal > 0"
+          class="ml-1 inline-flex min-w-[18px] h-[18px] px-1 items-center justify-center rounded-lg bg-red-500/80 text-white text-[10px] align-middle">
+          {{ partialDayTotal }}
+        </span>
+        <span v-else-if="tab.value === 'OVERTIME' && overtimeTotal > 0"
+          class="ml-1 inline-flex min-w-[18px] h-[18px] px-1 items-center justify-center rounded-lg bg-red-500/80 text-white text-[10px] align-middle">
+          {{ overtimeTotal }}
+        </span>
       </button>
     </div>
 
@@ -39,41 +51,67 @@
     </div>
 
     <!-- Filters -->
-    <div class="flex flex-wrap items-center gap-2">
-      <div class="w-40">
-        <FormSelect v-model="filters.department" :options="departmentOptions" placeholder="Department" size="sm" color="#fff" clearable />
-      </div>
-      <div v-if="locationOptions.length" class="w-40">
-        <FormSelect v-model="filters.location" :options="locationOptions" placeholder="Location" size="sm" color="#fff" clearable />
-      </div>
-      <div v-if="activeEntity === 'LEAVE'" class="w-40">
-        <FormSelect v-model="filters.leaveType" :options="leaveTypeOptions" placeholder="Leave Type" size="sm" color="#fff" clearable />
-      </div>
-      <div v-if="activeEntity === 'REGULARISATION'" class="w-44">
-        <FormSelect v-model="filters.requestType" :options="requestTypeOptions" placeholder="Request Type" size="sm" color="#fff" clearable />
-      </div>
-      <div class="w-36">
-        <FormSelect v-model="filters.status" :options="statusOptions" :placeholder="activeEntity === 'LEAVE' ? 'Leave Status' : 'Request Status'" size="sm" color="#fff" clearable />
-      </div>
-      <div class="flex items-center gap-1">
-        <div class="w-36">
-          <input v-model="filters.dateFrom" type="date" :aria-label="activeEntity === 'LEAVE' ? 'Duration from' : 'Requested from'"
-            class="w-full rounded-2xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white/80 [color-scheme:dark] focus:outline-none focus:border-white/30" />
+    <div class="relative z-30 rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl p-3">
+      <div class="text-[11px] uppercase tracking-[0.2em] text-white/55 font-semibold mb-2">Filters</div>
+      <div class="filter-bar flex flex-wrap items-stretch gap-2">
+        <!-- Department: checkbox multi-select, hierarchical order -->
+        <div class="relative min-w-0 flex-1 basis-[170px]">
+          <button type="button"
+            class="flex h-10 w-full items-center justify-between gap-2 rounded-2xl border px-3 text-sm shadow-[0_8px_30px_rgba(0,0,0,.25)] transition-colors hover:brightness-110 focus:outline-none"
+            style="background: linear-gradient(to bottom right, rgba(255,255,255,0.06), transparent), rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.8); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); color: rgba(255,255,255,1);"
+            :aria-expanded="deptOpen" aria-haspopup="listbox" @click.stop="deptOpen = !deptOpen">
+            <span class="truncate">{{ departmentLabel }}</span>
+            <Icon name="lucide:chevron-down" class="w-4 h-4 shrink-0 opacity-80 transition-transform" :class="deptOpen ? 'rotate-180' : ''" />
+          </button>
+          <div v-if="deptOpen" class="absolute left-0 top-full z-50 mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-white/15 bg-[rgba(20,20,30,0.96)] p-2 shadow-2xl backdrop-blur-xl" @click.stop>
+            <input v-model="deptSearch" type="text" placeholder="Search department"
+              class="mb-2 w-full rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-white/30" />
+            <div class="max-h-64 overflow-y-auto">
+              <label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/5 text-sm cursor-pointer">
+                <input type="checkbox" class="h-4 w-4 accent-[#5b4bb5]" :checked="!filters.department.length" @change="filters.department = []" />
+                <span class="text-white/85">All Departments</span>
+              </label>
+              <label v-for="opt in filteredDepartmentOptions" :key="opt.value"
+                class="flex items-start gap-2 rounded px-2 py-1.5 text-sm hover:bg-white/5 cursor-pointer"
+                :style="{ paddingLeft: `${8 + (opt.depth || 0) * 16}px` }">
+                <input type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-[#5b4bb5]" :checked="filters.department.includes(opt.value)" @change="toggleDepartment(opt.value)" />
+                <span class="min-w-0">
+                  <span class="block truncate" :class="opt.hasChildren ? 'text-white font-medium' : 'text-white/85'">{{ opt.name }}</span>
+                  <span v-if="opt.parentName" class="block truncate text-[11px] text-white/40">{{ opt.parentName }} / {{ opt.name }}</span>
+                </span>
+              </label>
+              <div v-if="!filteredDepartmentOptions.length" class="px-2 py-3 text-xs text-white/45">No departments found</div>
+            </div>
+            <div class="mt-2 flex items-center justify-between gap-2 border-t border-white/10 pt-2">
+              <button type="button" class="text-xs text-white/60 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed" :disabled="!filters.department.length" @click="filters.department = []">Clear</button>
+              <button type="button" class="rounded-lg bg-[#5b4bb5] px-3 py-1 text-xs font-medium text-white hover:brightness-110" @click="deptOpen = false">Done</button>
+            </div>
+          </div>
         </div>
-        <span class="text-white/40 text-xs">–</span>
-        <div class="w-36 relative">
-          <input v-model="filters.dateTo" type="date" :aria-label="activeEntity === 'LEAVE' ? 'Duration to' : 'Requested to'"
-            class="w-full rounded-2xl border border-white/15 bg-white/10 px-3 py-1.5 pr-8 text-xs text-white/80 [color-scheme:dark] focus:outline-none focus:border-white/30" />
-          <Icon name="ion:calendar-outline" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-white/50 text-sm" />
+        <div class="min-w-0 flex-1 basis-[150px]">
+          <FormSelect v-model="filters.location" :options="locationOptions" placeholder="Location" color="#fff" clearable />
         </div>
-      </div>
-      <div class="flex-1 min-w-[10rem] max-w-xs ml-auto">
-        <FormInput v-model="filters.search" placeholder="Search employee…" size="sm" color="#fff" prepend-icon="lucide:search" clearable />
+        <div v-if="activeEntity === 'LEAVE'" class="min-w-0 flex-1 basis-[150px]">
+          <FormSelect v-model="filters.leaveType" :options="leaveTypeOptions" placeholder="Leave Type" color="#fff" clearable />
+        </div>
+        <div v-if="activeEntity === 'REGULARISATION'" class="min-w-0 flex-1 basis-[150px]">
+          <FormSelect v-model="filters.requestType" :options="requestTypeOptions" placeholder="Request Type" color="#fff" clearable />
+        </div>
+        <div class="min-w-0 flex-1 basis-[150px]">
+          <FormSelect v-model="filters.status" :options="statusOptions" :placeholder="activeEntity === 'LEAVE' ? 'Leave Status' : 'Request Status'" color="#fff" clearable />
+        </div>
+        <input v-model="filters.dateFrom" type="date" :aria-label="activeEntity === 'LEAVE' ? 'Duration from' : 'Requested from'"
+          class="h-10 w-full min-w-0 flex-1 basis-[140px] rounded-2xl border border-white/15 bg-white/10 px-3 text-sm text-white shadow-[0_8px_30px_rgba(0,0,0,.25)] [color-scheme:dark] focus:outline-none focus:border-white/30" />
+        <input v-model="filters.dateTo" type="date" :aria-label="activeEntity === 'LEAVE' ? 'Duration to' : 'Requested to'"
+          class="h-10 w-full min-w-0 flex-1 basis-[140px] rounded-2xl border border-white/15 bg-white/10 px-3 text-sm text-white shadow-[0_8px_30px_rgba(0,0,0,.25)] [color-scheme:dark] focus:outline-none focus:border-white/30" />
+        <div class="min-w-0 flex-[2] basis-[220px]">
+          <FormInput v-model="filters.search" placeholder="Search employee…" color="#fff" prepend-icon="lucide:search" clearable />
+        </div>
       </div>
     </div>
 
     <!-- 3. Action row -->
-    <div class="flex items-center gap-3 flex-wrap">
+    <div v-if="activeItems.length" class="flex items-center gap-3 flex-wrap">
       <label class="flex items-center gap-2 text-xs text-white/60 select-none cursor-pointer">
         <input type="checkbox" :checked="allOnPageSelected" :indeterminate.prop="someOnPageSelected"
           @change="toggleAllOnPage" class="accent-[#5b4bb5]" />
@@ -252,8 +290,102 @@
               <td class="px-3 py-2.5 text-white/70 text-xs">{{ row.nextApprover || '—' }}</td>
               <td class="px-3 py-2.5">
                 <div class="flex items-center justify-end gap-1">
-                  <button type="button" title="Approve" aria-label="Approve" class="p-1 rounded text-emerald-400 hover:bg-emerald-500/20 transition-colors" :disabled="row.busy" @click="approveRow(row)"><Icon name="ion:checkmark-circle" class="w-4 h-4" /></button>
-                  <button type="button" title="Reject" aria-label="Reject" class="p-1 rounded text-red-400 hover:bg-red-500/20 transition-colors" :disabled="row.busy" @click="openReject(row)"><Icon name="ion:close-circle" class="w-4 h-4" /></button>
+                  <template v-if="['PENDING','IN_PROGRESS'].includes(String(row.requestStatus||'').toUpperCase())">
+                    <button type="button" title="Approve" aria-label="Approve" class="p-1 rounded text-emerald-400 hover:bg-emerald-500/20 transition-colors" :disabled="row.busy" @click="approveRow(row)"><Icon name="ion:checkmark-circle" class="w-4 h-4" /></button>
+                    <button type="button" title="Reject" aria-label="Reject" class="p-1 rounded text-red-400 hover:bg-red-500/20 transition-colors" :disabled="row.busy" @click="openReject(row)"><Icon name="ion:close-circle" class="w-4 h-4" /></button>
+                  </template>
+                  <span v-else class="text-[10px] text-white/30">—</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div v-else-if="activeEntity === 'OVERTIME'" class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm min-w-[980px]">
+          <thead>
+            <tr class="bg-white/5 border-b border-white/10 text-[11px] uppercase tracking-wider text-white/55">
+              <th class="px-3 py-2.5 text-left font-medium">Employee</th>
+              <th class="px-3 py-2.5 text-left font-medium">Department</th>
+              <th class="px-3 py-2.5 text-left font-medium">Date(s)</th>
+              <th class="px-3 py-2.5 text-left font-medium">Overtime Hours</th>
+              <th class="px-3 py-2.5 text-left font-medium">Note</th>
+              <th class="px-3 py-2.5 text-left font-medium">Status</th>
+              <th class="px-3 py-2.5 text-left font-medium">Next Approver</th>
+              <th class="px-3 py-2.5 text-right font-medium w-28">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in rows" :key="row.id" class="border-b border-white/5 hover:bg-white/5 transition-colors">
+              <td class="px-3 py-2.5">
+                <NuxtLink :to="employeeLink(row)" class="text-[#7bbcff] hover:underline text-xs font-medium leading-tight block">{{ row.employeeName || '—' }}</NuxtLink>
+                <span class="text-white/40 text-[10px]">{{ row.role || row.employeeCode || '—' }}</span>
+              </td>
+              <td class="px-3 py-2.5 text-white/70 text-xs">{{ row.department || '—' }}</td>
+              <td class="px-3 py-2.5 text-white/80 text-xs whitespace-nowrap">{{ row.dateLabel }}</td>
+              <td class="px-3 py-2.5 text-white/80 text-xs whitespace-nowrap">{{ row.durationLabel }}</td>
+              <td class="px-3 py-2.5 text-white/60 text-xs max-w-[220px] truncate" :title="row.note">{{ row.note || '—' }}</td>
+              <td class="px-3 py-2.5"><span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase" :class="statusBadgeClass(row.requestStatus)">{{ row.requestStatus }}</span></td>
+              <td class="px-3 py-2.5 text-white/70 text-xs">{{ row.nextApprover || '—' }}</td>
+              <td class="px-3 py-2.5">
+                <div class="flex items-center justify-end gap-1">
+                  <template v-if="['PENDING','IN_PROGRESS'].includes(String(row.requestStatus||'').toUpperCase())">
+                    <button type="button" title="Approve" aria-label="Approve" class="p-1 rounded text-emerald-400 hover:bg-emerald-500/20 transition-colors" :disabled="row.busy" @click="approveRow(row)"><Icon name="ion:checkmark-circle" class="w-4 h-4" /></button>
+                    <button type="button" title="Reject" aria-label="Reject" class="p-1 rounded text-red-400 hover:bg-red-500/20 transition-colors" :disabled="row.busy" @click="openReject(row)"><Icon name="ion:close-circle" class="w-4 h-4" /></button>
+                  </template>
+                  <span v-else class="text-[10px] text-white/30">—</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div v-else-if="activeEntity === 'WFH_OD' || activeEntity === 'PARTIAL_DAY'" class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm min-w-[1020px]">
+          <thead>
+            <tr class="bg-white/5 border-b border-white/10 text-[11px] uppercase tracking-wider text-white/55">
+              <th class="px-3 py-2.5 text-left w-10"><input type="checkbox" :checked="allOnPageSelected" :indeterminate.prop="someOnPageSelected" @change="toggleAllOnPage" class="accent-[#5b4bb5]" aria-label="Select page" /></th>
+              <th class="px-3 py-2.5 text-left font-medium">Employee</th>
+              <th class="px-3 py-2.5 text-left font-medium">Department</th>
+              <th class="px-3 py-2.5 text-left font-medium">Date</th>
+              <th class="px-3 py-2.5 text-left font-medium">{{ activeEntity === 'PARTIAL_DAY' ? 'Request' : 'Duration' }}</th>
+              <th class="px-3 py-2.5 text-left font-medium">Reason</th>
+              <th class="px-3 py-2.5 text-left font-medium">{{ activeEntity === 'PARTIAL_DAY' ? 'Note' : 'Purpose / Location' }}</th>
+              <th class="px-3 py-2.5 text-left font-medium">Status</th>
+              <th class="px-3 py-2.5 text-left font-medium">Next Approver</th>
+              <th class="px-3 py-2.5 text-right font-medium w-28">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in rows" :key="row.id" class="border-b border-white/5 hover:bg-white/5 transition-colors">
+              <td class="px-3 py-2.5"><input type="checkbox" :checked="selectedIds.includes(row.id)" @change="toggleSelect(row.id)" class="accent-[#5b4bb5]" :aria-label="`Select ${row.employeeName}`" /></td>
+              <td class="px-3 py-2.5">
+                <NuxtLink :to="employeeLink(row)" class="text-[#7bbcff] hover:underline text-xs font-medium leading-tight block">{{ row.employeeName }}</NuxtLink>
+                <span class="text-white/40 text-[10px]">{{ row.role || '—' }}</span>
+              </td>
+              <td class="px-3 py-2.5 text-white/70 text-xs">{{ row.department || '—' }}</td>
+              <td class="px-3 py-2.5 text-white/80 text-xs whitespace-nowrap">{{ row.dateLabel }}</td>
+              <td class="px-3 py-2.5 text-white/70 text-xs whitespace-nowrap">{{ row.durationLabel }}</td>
+              <td class="px-3 py-2.5 text-white/60 text-xs max-w-[180px] truncate" :title="row.reason">{{ row.reason || '—' }}</td>
+              <td class="px-3 py-2.5 text-white/60 text-xs max-w-[180px]">
+                <div class="truncate" :title="activeEntity === 'PARTIAL_DAY' ? row.note : row.purpose">{{ activeEntity === 'PARTIAL_DAY' ? (row.note || '—') : (row.purpose || '—') }}</div>
+                <div v-if="activeEntity !== 'PARTIAL_DAY'" class="truncate text-[10px] text-white/40" :title="row.workLocation">{{ row.workLocation || '' }}</div>
+              </td>
+              <td class="px-3 py-2.5"><span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase" :class="statusBadgeClass(row.requestStatus)">{{ row.requestStatus }}</span></td>
+              <td class="px-3 py-2.5 text-white/70 text-xs">{{ row.nextApprover || '—' }}</td>
+              <td class="px-3 py-2.5">
+                <div class="flex items-center justify-end gap-1">
+                  <template v-if="['PENDING','IN_PROGRESS'].includes(String(row.requestStatus||'').toUpperCase())">
+                    <button type="button" title="Approve" aria-label="Approve" class="p-1 rounded text-emerald-400 hover:bg-emerald-500/20 transition-colors" :disabled="row.busy" @click="approveRow(row)"><Icon name="ion:checkmark-circle" class="w-4 h-4" /></button>
+                    <button type="button" title="Reject" aria-label="Reject" class="p-1 rounded text-red-400 hover:bg-red-500/20 transition-colors" :disabled="row.busy" @click="openReject(row)"><Icon name="ion:close-circle" class="w-4 h-4" /></button>
+                  </template>
+                  <span v-else class="text-[10px] text-white/30">—</span>
                 </div>
               </td>
             </tr>
@@ -339,7 +471,7 @@
       <template #default>
         <p class="text-xs text-white/60 mb-2">
           Rejecting <strong class="text-white/80">{{ rejectTarget?.employeeName }}</strong>'s
-          {{ activeEntity === 'REGULARISATION' ? 'regularization' : 'leave' }}
+          {{ activeEntity === 'REGULARISATION' ? 'regularization' : activeEntity === 'WFH_OD' ? 'on-duty' : activeEntity === 'PARTIAL_DAY' ? 'partial day' : activeEntity === 'OVERTIME' ? 'overtime' : 'leave' }}
           ({{ rejectTarget?.requestTypeLabel || rejectTarget?.leaveType || '—' }} · {{ rejectTarget?.attendanceDateLabel || rejectTarget?.dateLabel || '—' }}).
         </p>
         <FormInputArea v-model="rejectReason" placeholder="Reason (required)" color="#fff" :rows="3" />
@@ -447,6 +579,7 @@
     </UiModal>
 
     <!-- Click-away for popovers -->
+    <div v-if="deptOpen" class="fixed inset-0 z-20" @click="deptOpen = false" />
     <div v-if="showColumnMenu || rowMenuId" class="fixed inset-0 z-20" @click="closePopovers" />
   </div>
 </template>
@@ -480,14 +613,48 @@ const entityTabs = [
   { label: 'Shift & Weekly off', value: 'SHIFT_WEEKLY_OFF' },
 ]
 
-const activeEntity = ref(String(route.query.entity || 'REGULARISATION').toUpperCase())
+const ENTITY_ALIASES = {
+  REG: 'REGULARISATION',
+  REGULARIZATION: 'REGULARISATION',
+  REGULARISATION: 'REGULARISATION',
+  LV: 'LEAVE',
+  LEAVE: 'LEAVE',
+  COMPOFF: 'COMP_OFF',
+  CO: 'COMP_OFF',
+  COMP_OFF: 'COMP_OFF',
+  OD: 'WFH_OD',
+  WFH: 'WFH_OD',
+  WFH_OD: 'WFH_OD',
+  PARTIAL: 'PARTIAL_DAY',
+  PD: 'PARTIAL_DAY',
+  PARTIAL_DAY: 'PARTIAL_DAY',
+  OT: 'OVERTIME',
+  OVERTIME: 'OVERTIME',
+  LEAVE_ENCASHMENT: 'LEAVE_ENCASHMENT',
+  REMOTE_CLOCK_IN: 'REMOTE_CLOCK_IN',
+  SHIFT_WEEKLY_OFF: 'SHIFT_WEEKLY_OFF',
+}
+
+function normalizeEntity(value) {
+  const raw = String(value || '').trim().toUpperCase()
+  if (!raw) return 'REGULARISATION'
+  if (ENTITY_ALIASES[raw]) return ENTITY_ALIASES[raw]
+  if (entityTabs.some((t) => t.value === raw)) return raw
+  return 'REGULARISATION'
+}
+
+const activeEntity = ref(normalizeEntity(route.query.entity))
 const loading = ref(false)
 const actionLoading = ref(false)
 const bulkLoading = ref(false)
 
 const leaveApprovals = ref([])
 const regularisationApprovals = ref([])
+const allDepartments = ref([])
+const orgLocations = ref([])
 const compOffApprovals = ref([])
+const workdayApprovals = ref([])
+const overtimeApprovals = ref([])
 const empEnrich = ref(new Map())
 
 const selectedIds = ref([])
@@ -495,7 +662,7 @@ const page = ref(1)
 const pageSize = 10
 
 const filters = reactive({
-  department: '',
+  department: [],
   location: '',
   leaveType: '',
   requestType: '',
@@ -504,6 +671,8 @@ const filters = reactive({
   dateTo: '',
   search: '',
 })
+const deptOpen = ref(false)
+const deptSearch = ref('')
 
 const optionalColumns = [
   { key: 'employeeNumber', label: 'Employee Number' },
@@ -601,20 +770,37 @@ const editTitle = computed(() => ({
 
 /* ---------- entity / options ---------- */
 const activeTabLabel = computed(() => entityTabs.find((t) => t.value === activeEntity.value)?.label || activeEntity.value)
-const pageTitle = computed(() => activeEntity.value === 'REGULARISATION'
-  ? 'Pending attendance regularization approvals'
-  : `Pending ${activeTabLabel.value.toLowerCase()} approvals`)
+const pageTitle = computed(() => {
+  if (activeEntity.value === 'REGULARISATION') return 'Attendance regularization approvals'
+  if (activeEntity.value === 'WFH_OD') return 'On-Duty approvals'
+  if (activeEntity.value === 'PARTIAL_DAY') return 'Partial day approvals'
+  return `${activeTabLabel.value} approvals`
+})
 
-const leaveTotal = computed(() => leaveApprovals.value.length)
-const regularisationTotal = computed(() => regularisationApprovals.value.length)
-const compOffTotal = computed(() => compOffApprovals.value.length)
+// Tab counters reflect only requests still awaiting action. Once a request
+// is approved/rejected its entity status changes, so the badge decreases on
+// the next reload instead of counting every loaded (history) row.
+function isPendingRow(row) {
+  const s = normalizeStatus(row?.requestStatus || row?.leaveStatus || row?.instanceStatus)
+  return s === 'PENDING' || s === 'IN_PROGRESS'
+}
+
+const leaveTotal = computed(() => leaveApprovals.value.filter(isPendingRow).length)
+const regularisationTotal = computed(() => regularisationApprovals.value.filter(isPendingRow).length)
+const compOffTotal = computed(() => compOffApprovals.value.filter(isPendingRow).length)
+const workdayOdTotal = computed(() => workdayApprovals.value.filter(r => String(r.workdayType || '').toUpperCase() === 'ON_DUTY' && isPendingRow(r)).length)
+const partialDayTotal = computed(() => workdayApprovals.value.filter(r => String(r.workdayType || '').toUpperCase() === 'PARTIAL_DAY' && isPendingRow(r)).length)
+const overtimeTotal = computed(() => overtimeApprovals.value.filter(isPendingRow).length)
 const activeItems = computed(() => {
   if (activeEntity.value === 'REGULARISATION') return regularisationApprovals.value
   if (activeEntity.value === 'LEAVE') return leaveApprovals.value
   if (activeEntity.value === 'COMP_OFF') return compOffApprovals.value
+  if (activeEntity.value === 'WFH_OD') return workdayApprovals.value.filter(r => String(r.workdayType || '').toUpperCase() === 'ON_DUTY')
+  if (activeEntity.value === 'PARTIAL_DAY') return workdayApprovals.value.filter(r => String(r.workdayType || '').toUpperCase() === 'PARTIAL_DAY')
+  if (activeEntity.value === 'OVERTIME') return overtimeApprovals.value
   return []
 })
-const activeTotal = computed(() => activeItems.value.length)
+const activeTotal = computed(() => activeItems.value.filter(isPendingRow).length)
 
 const requestTypeOptions = computed(() => {
   const seen = new Map()
@@ -624,10 +810,118 @@ const requestTypeOptions = computed(() => {
   return [...seen.entries()].map(([value, label]) => ({ label, value }))
 })
 
-const departmentOptions = computed(() => [...new Set(activeItems.value.map(r => r.department).filter(Boolean))].sort().map(d => ({ label: d, value: d })))
-const locationOptions = computed(() => [...new Set(activeItems.value.map(r => r.location).filter(Boolean))].sort().map(d => ({ label: d, value: d })))
+// Selecting a main department also matches its sub-departments (any depth).
+function matchesDepartment(rowDepartment, selected) {
+  const selectedList = Array.isArray(selected) ? selected : (selected ? [selected] : [])
+  if (!selectedList.length) return true
+  if (!rowDepartment || rowDepartment === '—') return false
+  return selectedList.some((sel) => {
+    if (rowDepartment === sel) return true
+    let parent = departmentParentByName.value.get(rowDepartment)
+    let guard = 0
+    while (parent && guard < 20) {
+      if (parent === sel) return true
+      parent = departmentParentByName.value.get(parent)
+      guard += 1
+    }
+    return false
+  })
+}
+
+const departmentParentByName = computed(() => {
+  const byId = new Map()
+  for (const dept of allDepartments.value) {
+    if (dept?.id && dept?.name) byId.set(dept.id, dept)
+  }
+  const map = new Map()
+  for (const dept of allDepartments.value) {
+    if (!dept?.name) continue
+    const parentId = dept.parent_id || dept.parentId || ''
+    const parent = parentId ? byId.get(parentId) : null
+    map.set(dept.name, parent?.name || '')
+  }
+  return map
+})
+
+const departmentOptions = computed(() => {
+  const depts = allDepartments.value.filter(d => d && d.name)
+  const byId = new Map(depts.map(d => [d.id, d]))
+  const byParent = new Map()
+  for (const dept of depts) {
+    const parentId = dept.parent_id || dept.parentId || ''
+    const key = parentId && byId.has(parentId) ? parentId : ''
+    if (!byParent.has(key)) byParent.set(key, [])
+    byParent.get(key).push(dept)
+  }
+  const out = []
+  const listed = new Set()
+  const walk = (parentId, depth, parentName) => {
+    const children = (byParent.get(parentId) || []).slice().sort((a, b) => a.name.localeCompare(b.name))
+    for (const dept of children) {
+      out.push({
+        name: dept.name,
+        value: dept.name,
+        depth,
+        parentName: parentName || '',
+        hasChildren: (byParent.get(dept.id) || []).length > 0,
+      })
+      listed.add(dept.name)
+      walk(dept.id, depth + 1, dept.name)
+    }
+  }
+  walk('', 0, '')
+  // Departments referenced by rows but missing from the org list.
+  for (const row of activeItems.value) {
+    const name = row.department
+    if (name && name !== '—' && !listed.has(name)) {
+      out.push({ name, value: name, depth: 0, parentName: '', hasChildren: false })
+      listed.add(name)
+    }
+  }
+  return out
+})
+const filteredDepartmentOptions = computed(() => {
+  const q = deptSearch.value.trim().toLowerCase()
+  if (!q) return departmentOptions.value
+  return departmentOptions.value.filter(o => o.name.toLowerCase().includes(q) || String(o.parentName || '').toLowerCase().includes(q))
+})
+const departmentLabel = computed(() => filters.department.length ? `Department (${filters.department.length})` : 'All Departments')
+function toggleDepartment(value) {
+  const next = new Set(filters.department)
+  if (next.has(value)) next.delete(value)
+  else next.add(value)
+  filters.department = [...next]
+}
+const locationLabelById = computed(() => {
+  const map = new Map()
+  for (const en of empEnrich.value.values()) {
+    if (en.location_id && en.location_name && !map.has(en.location_id)) map.set(en.location_id, en.location_name)
+  }
+  return map
+})
+
+function locationOptionLabel(loc) {
+  const base = loc.name || loc.formatted_address || [loc.city, loc.state, loc.country].filter(Boolean).join(', ') || 'Location'
+  const fromEmp = locationLabelById.value.get(loc.id)
+  if (fromEmp) return fromEmp
+  if (loc.entity_type === 'organization') return `Organization${loc.is_headquarters ? ' (HQ)' : ''} — ${base}`
+  return base
+}
+
+const locationOptions = computed(() => {
+  const map = new Map()
+  for (const loc of orgLocations.value) {
+    if (!loc?.id) continue
+    map.set(loc.id, { label: locationOptionLabel(loc), value: loc.id })
+  }
+  return [...map.values()].sort((a, b) => a.label.localeCompare(b.label))
+})
 const leaveTypeOptions = computed(() => [...new Set(leaveApprovals.value.map(r => r.leaveType).filter(Boolean))].sort().map(d => ({ label: d, value: d })))
-const statusOptions = computed(() => [...new Set(activeItems.value.map(r => r.requestStatus || r.leaveStatus || r.instanceStatus).filter(Boolean))].sort().map(d => ({ label: d, value: d })))
+const statusOptions = computed(() => {
+  const base = ['PENDING', 'APPROVED', 'REJECTED']
+  const found = activeItems.value.map(r => normalizeStatus(r.requestStatus || r.leaveStatus || r.instanceStatus)).filter(Boolean)
+  return [...new Set([...base, ...found])].map(d => ({ label: d.replace(/_/g,' '), value: d }))
+})
 const leaveTypeSelectOptions = computed(() => (leaveTypeStore.leaveTypes || []).map(lt => ({ label: lt.name, value: lt.id })))
 
 function setEntity(value) {
@@ -639,11 +933,15 @@ function setEntity(value) {
 }
 
 watch(() => route.query.entity, (entity) => {
-  const next = String(entity || 'REGULARISATION').toUpperCase()
+  const next = normalizeEntity(entity)
   if (entityTabs.some(t => t.value === next) && activeEntity.value !== next) {
     activeEntity.value = next
     selectedIds.value = []
     page.value = 1
+    filters.department = []
+    filters.location = ''
+    filters.requestType = ''
+    filters.status = ''
   }
 })
 
@@ -654,11 +952,14 @@ const filteredRows = computed(() => {
   const to = filters.dateTo ? new Date(filters.dateTo + 'T23:59:59') : null
 
   return activeItems.value.filter((row) => {
-    if (filters.department && row.department !== filters.department) return false
-    if (filters.location && row.location !== filters.location) return false
+    if (filters.department.length && !matchesDepartment(row.department, filters.department)) return false
+    if (filters.location) {
+      const selectedLabel = locationOptions.value.find(o => o.value === filters.location)?.label
+      if (row.locationId !== filters.location && row.location !== selectedLabel) return false
+    }
     if (activeEntity.value === 'LEAVE' && filters.leaveType && row.leaveType !== filters.leaveType) return false
     if (activeEntity.value === 'REGULARISATION' && filters.requestType && row.requestType !== filters.requestType) return false
-    if (filters.status && (row.requestStatus || row.leaveStatus || row.instanceStatus) !== filters.status) return false
+    if (filters.status && normalizeStatus(row.requestStatus || row.leaveStatus || row.instanceStatus) !== filters.status) return false
 
     if (from || to) {
       const start = new Date(row.startRaw || row.attendanceDateRaw || 0)
@@ -688,6 +989,12 @@ watch(
   () => { page.value = 1; selectedIds.value = [] }
 )
 
+watch([activeEntity, locationOptions], () => {
+  if (filters.location && !locationOptions.value.some((o) => o.value === filters.location)) {
+    filters.location = ''
+  }
+})
+
 watch([rows, activeEntity], async () => {
   if (activeEntity.value !== 'REGULARISATION') return
   await nextTick()
@@ -708,6 +1015,12 @@ function dayCountBetween(start, end) {
   const e = new Date(end)
   const ms = e.setHours(0, 0, 0, 0) - s.setHours(0, 0, 0, 0)
   return Math.floor(ms / 86400000) + 1
+}
+
+function normalizeStatus(value) {
+  const s = String(value || '').trim().toUpperCase()
+  if (s === 'COMPLETED') return 'APPROVED'
+  return s
 }
 
 function statusBadgeClass(status) {
@@ -733,7 +1046,7 @@ function nextApproversFor(item) {
   if (!flow) return ''
   const level = (flow.levels || []).find(l => l.level === (item.current_level || 1))
   if (!level?.approvers?.length) return ''
-  const requesterId = item.employee?.id || item.leave?.employee_id || item.regularisation?.employee_id || item.regularization?.employee_id
+  const requesterId = item.employee?.id || item.leave?.employee_id || item.regularisation?.employee_id || item.regularization?.employee_id || item.workday?.employee_id
   return level.approvers
     .map((a) => {
       const name = a.employee?.full_name || ''
@@ -768,6 +1081,7 @@ function mapRow(item) {
     role: item.employee?.designation_name || '',
     employeeNumber: enrich.employee_code || '',
     department: item.employee?.department_name || '',
+    locationId: enrich.location_id || '',
     location: enrich.location_name || '',
     businessUnit: enrich.business_unit || '',
     legalEntity: enrich.legal_entity || '',
@@ -775,7 +1089,7 @@ function mapRow(item) {
     leaveTypeId: leave.leave_type_id || '',
     leaveStatus: leave.status || '',
     instanceStatus: item.status || '',
-    requestStatus: item.status || '',
+    requestStatus: normalizeStatus(leave.status || item.status || ''),
     startRaw: start,
     endRaw: end,
     dateLabel: start ? (start.slice(0, 10) === end?.slice(0, 10) ? formatDay(start) : `${formatDay(start)} – ${formatDay(end)}`) : '—',
@@ -836,6 +1150,7 @@ function mapRegularisationRow(item) {
     role: item.employee?.designation_name || '',
     employeeNumber: enrich.employee_code || item.employee?.employee_code || '—',
     department: item.employee?.department_name || '—',
+    locationId: enrich.location_id || '',
     location: enrich.location_name || '—',
     businessUnit: enrich.business_unit || '—',
     legalEntity: enrich.legal_entity || '—',
@@ -846,7 +1161,7 @@ function mapRegularisationRow(item) {
     requestedOn: formatDateTime(item.created_at) || formatDay(item.created_at),
     attendanceNote: attendanceNote || '—',
     reason: reason || '—',
-    requestStatus: item.status || reg.status || 'Pending',
+    requestStatus: normalizeStatus(reg.status || item.status || 'Pending'),
     lastActionBy: lastAction || 'Not Available',
     nextApprover: nextApprover || '—',
     nextApprovers: nextApprover || '—',
@@ -875,6 +1190,7 @@ function mapCompOffRow(item) {
     role: item.employee?.designation_name || '',
     employeeNumber: enrich.employee_code || item.employee?.employee_code || '—',
     department: item.employee?.department_name || '—',
+    locationId: enrich.location_id || '',
     location: enrich.location_name || '—',
     businessUnit: enrich.business_unit || '—',
     legalEntity: enrich.legal_entity || '—',
@@ -884,7 +1200,7 @@ function mapCompOffRow(item) {
     days: Number(co.days || 1),
     reason: co.reason || '—',
     requestedOn: formatDateTime(item.created_at) || formatDay(item.created_at),
-    requestStatus: item.status || co.status || 'Pending',
+    requestStatus: normalizeStatus(co.status || item.status || 'Pending'),
     lastActionBy: lastAction || 'Not Available',
     nextApprover: nextApprover || '—',
     nextApprovers: nextApprover || '—',
@@ -894,12 +1210,100 @@ function mapCompOffRow(item) {
   }
 }
 
+function mapWorkdayRow(item) {
+  const wd = item.workday || item.work_day || {}
+  const empId = wd.employee_id || item.employee?.id || ''
+  const enrich = empEnrich.value.get(empId) || {}
+  const start = wd.start_date || ''
+  const end = wd.end_date || start
+  const duration = String(wd.duration || 'FULL_DAY').toUpperCase()
+  const session = String(wd.half_day_session || '').toUpperCase()
+  const lastAction = lastActionBy(item)
+  const nextApprover = nextApproversFor(item)
+  const durationLabel = duration === 'HALF_DAY'
+    ? `Half day${session ? ` (${session === 'SECOND_HALF' ? 'second half' : 'first half'})` : ''}`
+    : duration === 'HOURLY'
+      ? `Hourly${wd.start_time ? ` · ${formatTime(wd.start_time)}–${formatTime(wd.end_time)}` : ''}`
+      : 'Full day'
+  const workdayType = String(wd.type || '').toUpperCase()
+  const partialType = String(wd.partial_day_type || '').toUpperCase()
+  const partialMinutes = Number(wd.partial_minutes || 0)
+  const partialLabel = workdayType === 'PARTIAL_DAY'
+    ? `${partialType === 'LEAVE_EARLY' ? 'Leave early' : 'Late arrival'}${partialMinutes ? ` · ${partialMinutes} min` : ''}`
+    : durationLabel
+  return {
+    id: item.id,
+    entityType: 'WORKDAY',
+    workdayId: wd.id,
+    workdayType,
+    employeeId: empId,
+    employeeName: item.employee?.full_name || '—',
+    role: item.employee?.designation_name || '',
+    employeeNumber: enrich.employee_code || item.employee?.employee_code || '—',
+    department: item.employee?.department_name || '—',
+    locationId: enrich.location_id || '',
+    location: enrich.location_name || wd.location || '—',
+    businessUnit: enrich.business_unit || '—',
+    legalEntity: enrich.legal_entity || '—',
+    startRaw: start,
+    endRaw: end,
+    dateLabel: start ? (start.slice(0, 10) === String(end).slice(0, 10) ? formatDay(start) : `${formatDay(start)} – ${formatDay(end)}`) : '—',
+    durationLabel: partialLabel,
+    requestTypeLabel: workdayType === 'PARTIAL_DAY' ? (partialType === 'LEAVE_EARLY' ? 'Leave Early' : 'Late Arrival') : 'On Duty',
+    reason: wd.reason || '—',
+    purpose: wd.purpose || '—',
+    workLocation: wd.location || '—',
+    requestedOn: formatDateTime(item.created_at) || formatDay(item.created_at),
+    requestStatus: normalizeStatus(wd.status || item.status || 'Pending'),
+    lastActionBy: lastAction || 'Not Available',
+    nextApprover: nextApprover || '—',
+    nextApprovers: nextApprover || '—',
+    note: wd.reason || '',
+    flowId: item.flow_id,
+    busy: false,
+  }
+}
+
+function mapOvertimeRow(item) {
+  const empId = item.employeeId || ''
+  const enrich = empEnrich.value.get(empId) || {}
+  const from = item.fromDate || item.fromDateValue || ''
+  const to = item.toDate || item.toDateValue || from
+  const dateLabel = from
+    ? (String(from).slice(0, 10) === String(to).slice(0, 10) ? formatDay(from) : `${formatDay(from)} – ${formatDay(to)}`)
+    : '—'
+  return {
+    id: item.id,
+    entityType: 'OVERTIME',
+    employeeId: empId,
+    employeeName: item.employeeName || '—',
+    role: '',
+    employeeCode: item.employeeCode || '',
+    employeeNumber: item.employeeCode || enrich.employee_code || '—',
+    department: item.department || '—',
+    locationId: enrich.location_id || '',
+    location: enrich.location_name || '—',
+    startRaw: from,
+    endRaw: to,
+    dateLabel,
+    durationLabel: item.hoursPerDay || '—',
+    reason: item.note || '—',
+    note: item.note || '',
+    requestedOn: formatDateTime(item.createdAt) || formatDay(item.createdAt),
+    requestStatus: normalizeStatus(item.status || 'PENDING'),
+    lastActionBy: item.lastActionBy?.name || 'Not Available',
+    nextApprover: item.nextApprover || '—',
+    nextApprovers: item.nextApprover || '—',
+    busy: false,
+  }
+}
+
 function employeeLink(row) {
   return `/organization/${organizationId.value}/organization/employees?employee_id=${row.employeeId}`
 }
 
 function resetFilters() {
-  filters.department = ''
+  filters.department = []
   filters.location = ''
   filters.leaveType = ''
   filters.requestType = ''
@@ -942,36 +1346,109 @@ function toggleRowMenu(id) {
 }
 
 /* ---------- load ---------- */
+// Collapse multiple PENDING regularisation approvals that target the same
+// employee + attendance day + request type (e.g. several punch-session
+// adjustments submitted together) into a single row. Approved/rejected
+// history rows are left untouched. The representative row keeps every
+// approval-instance id so an approve/reject applies to the whole group.
+function groupPendingRegularisations(rows) {
+  const out = []
+  const groups = new Map()
+  for (const row of rows) {
+    const status = normalizeStatus(row.requestStatus)
+    if (status !== 'PENDING' && status !== 'IN_PROGRESS') {
+      out.push(row)
+      continue
+    }
+    const day = String(row.attendanceDateRaw || '').slice(0, 10)
+    const key = `${row.employeeId}|${day}|${row.requestType}`
+    const existing = groups.get(key)
+    if (existing) {
+      existing.instanceIds.push(row.id)
+      existing.groupCount += 1
+      // Keep a combined note so the approver sees every adjustment.
+      if (row.note && row.note !== '—' && !existing.note.includes(row.note)) {
+        existing.note = existing.note && existing.note !== '—' ? `${existing.note}; ${row.note}` : row.note
+      }
+      continue
+    }
+    const grouped = { ...row, instanceIds: [row.id], groupCount: 1 }
+    groups.set(key, grouped)
+    out.push(grouped)
+  }
+  return out
+}
+
+function rowInstanceIds(row) {
+  return Array.isArray(row?.instanceIds) && row.instanceIds.length ? row.instanceIds : [row?.id].filter(Boolean)
+}
+
+// Expand grouped rows into the underlying approval-instance ids for bulk
+// approve/reject so a single selected (grouped) row covers all instances.
+function expandSelectedIds() {
+  const lookup = new Map()
+  for (const list of [leaveApprovals.value, regularisationApprovals.value, compOffApprovals.value, workdayApprovals.value]) {
+    for (const row of list) lookup.set(row.id, rowInstanceIds(row))
+  }
+  const ids = new Set()
+  for (const id of selectedIds.value) {
+    for (const instanceId of (lookup.get(id) || [id])) ids.add(instanceId)
+  }
+  return [...ids]
+}
+
 async function load() {
   loading.value = true
   selectedIds.value = []
   page.value = 1
   const { $api } = useNuxtApp()
   try {
-    const all = []
-    let p = 1
-    let totalPagesServer = 1
-    do {
-      const { data } = await $api.get('/approval/instances/pending', {
-        params: { organization_id: organizationId.value, page: String(p), limit: '50' },
-      })
-      all.push(...(data.approvals || []))
-      totalPagesServer = data.total_pages || 1
-      p += 1
-    } while (p <= totalPagesServer && p <= 20)
+    const fetchApprovals = async (status) => {
+      const all = []
+      let p = 1
+      let totalPagesServer = 1
+      do {
+        const { data } = await $api.get('/approval/instances/pending', {
+          params: { organization_id: organizationId.value, page: String(p), limit: '50', ...(status ? { status } : {}) },
+          timeout: 45000,
+        })
+        all.push(...(data.approvals || []))
+        totalPagesServer = data.total_pages || 1
+        p += 1
+      } while (p <= totalPagesServer && p <= 20)
+      return all
+    }
+    const all = await fetchApprovals('PENDING,IN_PROGRESS,COMPLETED,APPROVED,REJECTED')
 
     await Promise.all([
       enrichEmployees($api).catch((e) => console.warn('[ApprovalsInbox] enrich failed', e)),
+      $api.get('/departments/all', { params: { organization_id: organizationId.value } })
+        .then((r) => { allDepartments.value = r.data?.departments ?? [] })
+        .catch((e) => console.warn('[ApprovalsInbox] departments failed', e)),
+      $api.get(`/api/v1/organizations/${organizationId.value}/locations`, { params: { page: 1, limit: 200 } })
+        .then((r) => { orgLocations.value = r.data?.locations ?? [] })
+        .catch((e) => console.warn('[ApprovalsInbox] locations failed', e)),
       leaveTypeStore.fetchLeaveTypes().catch(() => {}),
       approvalStore.fetchFlows('LEAVE').catch(() => {}),
       approvalStore.fetchFlows('REGULARISATION').catch(() => {}),
       approvalStore.fetchFlows('COMP_OFF').catch(() => {}),
+      approvalStore.fetchFlows('WORKDAY').catch(() => {}),
     ])
 
+    // Approvals page only surfaces pending / approved / rejected requests.
+    // Cancelled requests are excluded entirely (not a review outcome).
+    const notCancelled = (row) => normalizeStatus(row.requestStatus) !== 'CANCELLED'
     const entityTypeOf = (a) => String(a?.entity_type || a?.entityType || '').toUpperCase()
-    leaveApprovals.value = all.filter(a => entityTypeOf(a) === 'LEAVE').map(mapRow)
-    regularisationApprovals.value = all.filter(a => entityTypeOf(a) === 'REGULARISATION').map(mapRegularisationRow)
-    compOffApprovals.value = all.filter(a => entityTypeOf(a) === 'COMP_OFF').map(mapCompOffRow)
+    leaveApprovals.value = all.filter(a => entityTypeOf(a) === 'LEAVE').map(mapRow).filter(notCancelled)
+    regularisationApprovals.value = groupPendingRegularisations(
+      all.filter(a => entityTypeOf(a) === 'REGULARISATION').map(mapRegularisationRow).filter(notCancelled)
+    )
+    compOffApprovals.value = all.filter(a => entityTypeOf(a) === 'COMP_OFF').map(mapCompOffRow).filter(notCancelled)
+    workdayApprovals.value = all.filter(a => entityTypeOf(a) === 'WORKDAY').map(mapWorkdayRow).filter(notCancelled)
+    const overtimeRes = await $api
+      .get('/attendance/overtime-requests', { params: { organization_id: organizationId.value } })
+      .catch((e) => { console.warn('[ApprovalsInbox] overtime failed', e); return { data: {} } })
+    overtimeApprovals.value = (overtimeRes.data?.items || []).map(mapOvertimeRow).filter(notCancelled)
     console.debug('[ApprovalsInbox] loaded', { total: all.length, leave: leaveApprovals.value.length, reg: regularisationApprovals.value.length, compOff: compOffApprovals.value.length })
     emit('refresh')
     await nextTick()
@@ -982,6 +1459,8 @@ async function load() {
     leaveApprovals.value = []
     regularisationApprovals.value = []
     compOffApprovals.value = []
+    workdayApprovals.value = []
+    overtimeApprovals.value = []
   } finally {
     loading.value = false
   }
@@ -993,6 +1472,7 @@ async function enrichEmployees($api) {
   for (const e of data?.employees || []) {
     map.set(e.id, {
       employee_code: e.employee_code || '',
+      location_id: e.location_id || '',
       location_name: e.location_name || e.location || '',
       business_unit: e.business_unit_name || e.business_unit || e.businessUnit || '',
       legal_entity: e.legal_entity_name || e.legal_entity || e.legalEntity || '',
@@ -1002,10 +1482,14 @@ async function enrichEmployees($api) {
   const enrichRow = (r) => {
     const en = map.get(r.employeeId)
     if (!en) return r
-    return { ...r, employeeNumber: en.employee_code || r.employeeNumber, location: en.location_name || r.location, businessUnit: en.business_unit || r.businessUnit || '—', legalEntity: en.legal_entity || r.legalEntity || '—' }
+    const loc = en.location_name && en.location_name !== '—' ? en.location_name : (r.location && r.location !== '—' ? r.location : '')
+    return { ...r, employeeNumber: en.employee_code || r.employeeNumber, locationId: en.location_id || r.locationId, location: loc || r.location || '—', businessUnit: en.business_unit || r.businessUnit || '—', legalEntity: en.legal_entity || r.legalEntity || '—' }
   }
   leaveApprovals.value = leaveApprovals.value.map(enrichRow)
   regularisationApprovals.value = regularisationApprovals.value.map(enrichRow)
+  compOffApprovals.value = compOffApprovals.value.map(enrichRow)
+  workdayApprovals.value = workdayApprovals.value.map(enrichRow)
+  overtimeApprovals.value = overtimeApprovals.value.map(enrichRow)
 }
 
 /* ---------- actions ---------- */
@@ -1014,24 +1498,36 @@ function removeRows(ids) {
   leaveApprovals.value = leaveApprovals.value.filter(r => !gone.has(r.id))
   regularisationApprovals.value = regularisationApprovals.value.filter(r => !gone.has(r.id))
   compOffApprovals.value = compOffApprovals.value.filter(r => !gone.has(r.id))
+  workdayApprovals.value = workdayApprovals.value.filter(r => !gone.has(r.id))
   selectedIds.value = selectedIds.value.filter(id => !gone.has(id))
 }
 
 async function approveRow(row) {
-  if (!approverId.value) {
+  if (row.entityType !== 'OVERTIME' && !approverId.value) {
     toast.error({ title: 'Approve failed', message: 'Unable to resolve approver identity', timeout: 3000 })
     return
   }
   row.busy = true
   try {
-    const res = await approvalStore.approve(row.id, approverId.value, row._remark || '')
-    if (res?.success) {
-      toast.success({ title: 'Approved', message: `Request for ${row.employeeName} approved`, timeout: 2000 })
+    if (row.entityType === 'OVERTIME') {
+      const { $api } = useNuxtApp()
+      await $api.patch(`/attendance/overtime-requests/${row.id}/approve`, {})
+      toast.success({ title: 'Approved', message: `Overtime request for ${row.employeeName} approved`, timeout: 2000 })
       await load()
       emit('refresh')
-    } else {
-      toast.error({ title: 'Approve failed', message: res?.message || 'Unknown error', timeout: 3000 })
+      return
     }
+    const ids = rowInstanceIds(row)
+    for (const id of ids) {
+      const res = await approvalStore.approve(id, approverId.value, row._remark || '')
+      if (!res?.success) {
+        toast.error({ title: 'Approve failed', message: res?.message || 'Unknown error', timeout: 3000 })
+        return
+      }
+    }
+    toast.success({ title: 'Approved', message: `Request for ${row.employeeName} approved`, timeout: 2000 })
+    await load()
+    emit('refresh')
   } finally {
     row.busy = false
   }
@@ -1115,21 +1611,40 @@ async function confirmReject() {
     toast.error({ title: 'Reason required', message: 'Please enter a rejection reason', timeout: 2500 })
     return
   }
+  if (rejectTarget.value?.entityType === 'OVERTIME') {
+    actionLoading.value = true
+    try {
+      const { $api } = useNuxtApp()
+      await $api.patch(`/attendance/overtime-requests/${rejectTarget.value.id}/reject`, { remarks: rejectReason.value.trim() })
+      toast.success({ title: 'Rejected', message: `Overtime request for ${rejectTarget.value.employeeName} rejected`, timeout: 2000 })
+      rejectModal.value = false
+      await load()
+      emit('refresh')
+    } catch (e) {
+      toast.error({ title: 'Reject failed', message: e?.response?.data?.error || e?.message || 'Unknown error', timeout: 3000 })
+    } finally {
+      actionLoading.value = false
+    }
+    return
+  }
   if (!approverId.value) {
     toast.error({ title: 'Reject failed', message: 'Unable to resolve approver identity', timeout: 3000 })
     return
   }
   actionLoading.value = true
   try {
-    const res = await approvalStore.reject(rejectTarget.value.id, approverId.value, rejectReason.value.trim())
-    if (res?.success) {
-      toast.success({ title: 'Rejected', message: `Request for ${rejectTarget.value.employeeName} rejected`, timeout: 2000 })
-      rejectModal.value = false
-      await load()
-      emit('refresh')
-    } else {
-      toast.error({ title: 'Reject failed', message: res?.message || 'Unknown error', timeout: 3000 })
+    const ids = rowInstanceIds(rejectTarget.value)
+    for (const id of ids) {
+      const res = await approvalStore.reject(id, approverId.value, rejectReason.value.trim())
+      if (!res?.success) {
+        toast.error({ title: 'Reject failed', message: res?.message || 'Unknown error', timeout: 3000 })
+        return
+      }
     }
+    toast.success({ title: 'Rejected', message: `Request for ${rejectTarget.value.employeeName} rejected`, timeout: 2000 })
+    rejectModal.value = false
+    await load()
+    emit('refresh')
   } finally {
     actionLoading.value = false
   }
@@ -1151,7 +1666,7 @@ async function confirmBulkReject() {
   }
   bulkLoading.value = true
   try {
-    const res = await approvalStore.bulkAction(selectedIds.value, 'REJECT', approverId.value, rejectReason.value.trim())
+    const res = await approvalStore.bulkAction(expandSelectedIds(), 'REJECT', approverId.value, rejectReason.value.trim())
     if (res?.success) {
       bulkRejectModal.value = false
       toast.success({ title: 'Rejected', message: 'Selected requests rejected', timeout: 2000 })
@@ -1172,7 +1687,7 @@ async function bulkApprove() {
   }
   bulkLoading.value = true
   try {
-    const res = await approvalStore.bulkAction(selectedIds.value, 'APPROVE', approverId.value, '')
+    const res = await approvalStore.bulkAction(expandSelectedIds(), 'APPROVE', approverId.value, '')
     if (res?.success) {
       toast.success({ title: 'Approved', message: 'Selected requests approved', timeout: 2000 })
       await load()
@@ -1255,3 +1770,9 @@ onMounted(() => {
   load()
 })
 </script>
+
+<style scoped>
+.filter-bar :deep(.group) {
+  height: 2.5rem;
+}
+</style>

@@ -1,21 +1,18 @@
 <template>
     <div class="flex flex-col gap-3 flex-1 min-h-0" data-testid="ttp-root">
         <!-- Header -->
-        <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-3 mt-3">
-            <div>
-                <h1 class="text-2xl md:text-3xl font-bold" data-testid="ttp-title">Time Tracking Policy</h1>
-                <p class="text-sm text-white/50 mt-1" data-testid="ttp-subtitle">
-                    Configure how attendance time is captured and tracked for employees.
-                </p>
-            </div>
-            <UiButton color="#4aff7a" text="Add Time Tracking Policy" prepend-icon="ion:add-circle"
+        <div class="flex items-center justify-between gap-3">
+            <p class="text-xs text-white/50" data-testid="ttp-subtitle">
+                Configure how attendance time is captured and tracked for employees.
+            </p>
+            <UiButton color="#4aff7a" text="Add Time Tracking Policy" prepend-icon="ion:add-circle" size="sm"
                 data-testid="ttp-add-policy" @click="wizardOpen = true" />
         </div>
 
         <!-- Main workspace: flat list | dominant detail | compact allocation -->
         <div class="grid grid-cols-1 lg:grid-cols-[21%_minmax(0,1fr)_17%] gap-3 items-start mt-3">
             <!-- Left: policy master list (flat rows inside one panel) -->
-            <div class="rounded-xl border border-white/10 bg-white/5 overflow-hidden" data-testid="ttp-list-panel">
+            <div class="rounded-lg border border-white/10 bg-white/5 overflow-hidden" data-testid="ttp-list-panel">
                 <div class="p-3 border-b border-white/10">
                     <UiSearch v-model="search" color="#fff" placeholder="Search policies..."
                         data-testid="ttp-search" />
@@ -55,7 +52,7 @@
             </div>
 
             <!-- Center: selected policy detail (dominant) -->
-            <div class="rounded-xl border border-white/10 bg-white/5" data-testid="ttp-detail">
+            <div class="rounded-lg border border-white/10 bg-white/5" data-testid="ttp-detail">
                 <template v-if="selected">
                     <!-- Compact policy header: title left, icon-only actions right -->
                     <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10">
@@ -172,7 +169,7 @@
             </div>
 
             <!-- Right: compact allocation support panel (top-aligned, lightweight) -->
-            <div class="rounded-xl border border-white/10 bg-white/5 p-3.5 flex flex-col gap-2"
+            <div class="rounded-lg border border-white/10 bg-white/5 p-3.5 flex flex-col gap-2"
                 data-testid="ttp-allocation-panel">
                 <div data-testid="ttp-allocation-coming-soon" class="flex flex-col gap-2">
                     <div class="flex items-center gap-1.5">

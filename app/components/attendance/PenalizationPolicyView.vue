@@ -10,9 +10,6 @@
     </template>
 
     <div class="flex flex-col gap-4 pb-20" data-testid="penalization-policy-view">
-      <div v-if="!editMode" class="flex justify-end gap-2">
-        <UiButton color="#5b4bb5" text="Edit" size="sm" :fill-opacity="0.95" :frost-opacity="0" class="!text-white font-semibold" data-testid="policy-view-edit" @click="startEdit" />
-      </div>
       <p v-if="formError" class="text-xs text-red-400" data-testid="policy-form-error">{{ formError }}</p>
       <div v-if="loading" class="grid grid-cols-1 xl:grid-cols-[240px_minmax(0,1fr)] gap-6">
         <div class="space-y-2"><div v-for="i in 4" :key="i" class="h-12 rounded-lg bg-white/10 animate-pulse" /></div>
@@ -23,8 +20,8 @@
       <div v-else class="grid grid-cols-1 xl:grid-cols-[240px_minmax(0,1fr)] gap-6">
         <nav class="xl:sticky xl:top-0 self-start" role="tablist" aria-orientation="vertical" aria-label="Policy sections" @keydown="onNavKeydown">
           <button v-for="(item, idx) in navItems" :key="item.id" :ref="el => navRefs[idx]=el" role="tab" :aria-selected="activeSection===item.id" :tabindex="activeSection===item.id ? 0 : -1" type="button"
-            class="w-full flex items-center gap-4 px-3 text-left transition-colors rounded-md" :class="[item.id==='basic' ? 'h-12 mb-3' : 'h-[52px]', activeSection===item.id ? 'bg-white/10 text-[#7bbcff]' : 'text-white/80 hover:bg-white/5']" @click="selectSection(item.id)">
-            <Icon :name="item.icon" class="w-[22px] h-[22px] shrink-0" :class="activeSection===item.id ? 'text-[#7bbcff]' : 'text-white/55'" />
+            class="w-full flex items-center gap-4 px-3 text-left transition-colors rounded-md" :class="[item.id==='basic' ? 'h-12 mb-3' : 'h-[52px]', activeSection===item.id ? 'bg-white/10 text-[#4aff7a]' : 'text-white/80 hover:bg-white/5']" @click="selectSection(item.id)">
+            <Icon :name="item.icon" class="w-[22px] h-[22px] shrink-0" :class="activeSection===item.id ? 'text-[#4aff7a]' : 'text-white/55'" />
             <span class="text-sm">{{ item.label }}</span>
           </button>
         </nav>
@@ -69,7 +66,7 @@
               <div class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
                 <div class="px-4 py-3 bg-white/10 border-b border-white/10 flex items-start justify-between gap-4">
                   <div><h3 class="text-[15px] font-semibold text-white/90">No attendance</h3><p class="text-[13px] text-white/55 mt-0.5">Penalise when employees don't have any attendance logs</p></div>
-                  <UiSwitch v-model="na.enabled" color="#5b4bb5" size="sm" :disabled="readOnly" aria-label="Enable No attendance penalty" />
+                  <UiSwitch v-model="na.enabled" color="#4aff7a" size="sm" :disabled="readOnly" aria-label="Enable No attendance penalty" />
                 </div>
                 <div class="p-4" :class="!na.enabled && 'opacity-50'">
                   <div class="space-y-7 text-sm text-white/85">
@@ -77,13 +74,13 @@
                       <div class="flex flex-wrap items-center gap-2"><span>Deduct</span><input v-model.number="na.deductDays" type="number" min="0.5" step="0.5" :disabled="readOnly || !na.enabled" class="w-[60px] h-[32px] rounded-lg border border-white/15 bg-white/10 px-2 text-sm text-white/85 disabled:opacity-60" /><span>day(s) leave for every day of no attendance</span></div>
                       <p class="text-[13px] text-white/55 mt-3">Monthly/Weekly cycle does not apply. Employees will be penalised post buffer period</p>
                     </div>
-                    <label class="flex flex-wrap items-center gap-x-2 gap-y-2"><input type="checkbox" v-model="na.workingLessThan.enabled" :disabled="readOnly || !na.enabled" class="h-5 w-5 rounded bg-white/10 accent-[#5b4bb5]" /><span>Employee working less than</span><input v-model.number="na.workingLessThan.value" type="number" min="0" step="0.5" :disabled="readOnly || !na.enabled || !na.workingLessThan.enabled" class="w-[64px] h-[32px] rounded-lg border border-white/15 bg-white/10 px-2 text-sm disabled:opacity-50" /><select v-model="na.workingLessThan.hoursType" :disabled="readOnly || !na.enabled || !na.workingLessThan.enabled" class="h-[32px] rounded-lg border border-white/15 bg-white/10 px-2 text-sm [color-scheme:dark] disabled:opacity-50"><option value="EFFECTIVE">Effective Hours</option><option value="GROSS">Gross Hours</option></select><span>will be considered as no show</span></label>
+                    <label class="flex flex-wrap items-center gap-x-2 gap-y-2"><input type="checkbox" v-model="na.workingLessThan.enabled" :disabled="readOnly || !na.enabled" class="h-5 w-5 rounded bg-white/10 accent-[#4aff7a]" /><span>Employee working less than</span><input v-model.number="na.workingLessThan.value" type="number" min="0" step="0.5" :disabled="readOnly || !na.enabled || !na.workingLessThan.enabled" class="w-[64px] h-[32px] rounded-lg border border-white/15 bg-white/10 px-2 text-sm disabled:opacity-50" /><select v-model="na.workingLessThan.hoursType" :disabled="readOnly || !na.enabled || !na.workingLessThan.enabled" class="h-[32px] rounded-lg border border-white/15 bg-white/10 px-2 text-sm [color-scheme:dark] disabled:opacity-50"><option value="EFFECTIVE">Effective Hours</option><option value="GROSS">Gross Hours</option></select><span>will be considered as no show</span></label>
                     <div>
-                      <label class="flex flex-wrap items-center gap-x-2 gap-y-2"><input type="checkbox" v-model="na.adjoiningHoliday.enabled" :disabled="readOnly || !na.enabled" class="h-5 w-5 rounded bg-white/10 accent-[#5b4bb5]" /><span>Penalise adjoining holiday, if</span><select v-model="na.adjoiningHoliday.condition" :disabled="readOnly || !na.enabled || !na.adjoiningHoliday.enabled" class="h-[32px] max-w-full rounded-lg border border-white/15 bg-white/10 px-2 text-sm [color-scheme:dark] disabled:opacity-50"><option value="SANDWICHED">Holiday is sandwiched between two no-attendance days.</option><option value="ADJACENT">Holiday is adjacent to a no-attendance day.</option></select></label>
+                      <label class="flex flex-wrap items-center gap-x-2 gap-y-2"><input type="checkbox" v-model="na.adjoiningHoliday.enabled" :disabled="readOnly || !na.enabled" class="h-5 w-5 rounded bg-white/10 accent-[#4aff7a]" /><span>Penalise adjoining holiday, if</span><select v-model="na.adjoiningHoliday.condition" :disabled="readOnly || !na.enabled || !na.adjoiningHoliday.enabled" class="h-[32px] max-w-full rounded-lg border border-white/15 bg-white/10 px-2 text-sm [color-scheme:dark] disabled:opacity-50"><option value="SANDWICHED">Holiday is sandwiched between two no-attendance days.</option><option value="ADJACENT">Holiday is adjacent to a no-attendance day.</option></select></label>
                       <div class="mt-2 pl-7 flex flex-wrap items-center gap-2"><span>and no-attendance calendar days exceed</span><input v-model.number="na.adjoiningHoliday.exceedDays" type="number" min="0" step="1" :disabled="readOnly || !na.enabled || !na.adjoiningHoliday.enabled" class="w-[64px] h-[32px] rounded-lg border border-white/15 bg-white/10 px-2 text-sm disabled:opacity-50" /><span>days</span></div>
                     </div>
                     <div>
-                      <label class="flex flex-wrap items-center gap-x-2 gap-y-2"><input type="checkbox" v-model="na.adjoiningWeekOff.enabled" :disabled="readOnly || !na.enabled" class="h-5 w-5 rounded bg-white/10 accent-[#5b4bb5]" /><span>Penalise adjoining week-off, if</span><select v-model="na.adjoiningWeekOff.condition" :disabled="readOnly || !na.enabled || !na.adjoiningWeekOff.enabled" class="h-[32px] max-w-full rounded-lg border border-white/15 bg-white/10 px-2 text-sm [color-scheme:dark] disabled:opacity-50"><option value="SANDWICHED">Week-off is sandwiched between two no-attendance days.</option><option value="ADJACENT">Week-off is adjacent to a no-attendance day.</option></select></label>
+                      <label class="flex flex-wrap items-center gap-x-2 gap-y-2"><input type="checkbox" v-model="na.adjoiningWeekOff.enabled" :disabled="readOnly || !na.enabled" class="h-5 w-5 rounded bg-white/10 accent-[#4aff7a]" /><span>Penalise adjoining week-off, if</span><select v-model="na.adjoiningWeekOff.condition" :disabled="readOnly || !na.enabled || !na.adjoiningWeekOff.enabled" class="h-[32px] max-w-full rounded-lg border border-white/15 bg-white/10 px-2 text-sm [color-scheme:dark] disabled:opacity-50"><option value="SANDWICHED">Week-off is sandwiched between two no-attendance days.</option><option value="ADJACENT">Week-off is adjacent to a no-attendance day.</option></select></label>
                       <div class="mt-2 pl-7 flex flex-wrap items-center gap-2"><span>and no-attendance calendar days exceed</span><input v-model.number="na.adjoiningWeekOff.exceedDays" type="number" min="0" step="1" :disabled="readOnly || !na.enabled || !na.adjoiningWeekOff.enabled" class="w-[64px] h-[32px] rounded-lg border border-white/15 bg-white/10 px-2 text-sm disabled:opacity-50" /><span>days</span></div>
                     </div>
                   </div>
@@ -96,7 +93,7 @@
               <div class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
                 <div class="px-4 py-3 bg-white/10 border-b border-white/10 flex items-start justify-between gap-4">
                   <div><h3 class="text-[15px] font-semibold text-white/90">Work hours shortage</h3><p class="text-[13px] text-white/55 mt-0.5">Penalise employees for having shortage of work hours</p></div>
-                  <UiSwitch v-model="wh.enabled" color="#5b4bb5" size="sm" :disabled="readOnly" aria-label="Enable work hours shortage penalty" />
+                  <UiSwitch v-model="wh.enabled" color="#4aff7a" size="sm" :disabled="readOnly" aria-label="Enable work hours shortage penalty" />
                 </div>
                 <div class="p-4 space-y-7" :class="!wh.enabled && 'opacity-50'">
                   <div class="flex flex-wrap items-center gap-2 text-sm text-white/85">
@@ -127,7 +124,7 @@
                       </div>
                     </div>
                   </div>
-                  <div v-if="!readOnly" class="flex"><button type="button" class="text-sm text-[#7bbcff] hover:underline disabled:opacity-40" :disabled="!wh.enabled" @click="addSlab">+ Add condition</button></div>
+                  <div v-if="!readOnly" class="flex"><button type="button" class="text-sm text-[#4aff7a] hover:underline disabled:opacity-40" :disabled="!wh.enabled" @click="addSlab">+ Add condition</button></div>
                   <div class="flex items-start gap-2 text-sm text-[#a99ff0]"><Icon name="lucide:info" class="w-4 h-4 mt-0.5 shrink-0" /><span>Having difficulty in calculating percentage? Use our percentage converter on the right</span></div>
                 </div>
               </div>
@@ -138,8 +135,8 @@
                   <Icon :name="additionalOpen ? 'lucide:chevron-up' : 'lucide:chevron-down'" class="w-4 h-4 text-white/60" />
                 </button>
                 <div v-show="additionalOpen" id="pp-additional" class="p-4 space-y-5">
-                  <label class="flex items-start gap-3 text-sm text-white/80"><input type="checkbox" v-model="wh.additional.ignoreOutsideShift" :disabled="readOnly || !wh.enabled" class="mt-0.5 h-4 w-4 rounded bg-white/10 accent-[#5b4bb5]" /><span>Don't consider attendance hours outside shift timings for penalisation</span></label>
-                  <label class="flex items-start gap-3 text-sm text-white/80"><input type="checkbox" v-model="wh.additional.penaliseMissingLogs" :disabled="readOnly || !wh.enabled" class="mt-0.5 h-4 w-4 rounded bg-white/10 accent-[#5b4bb5]" /><span>Penalise employee for any shortage in work hours caused by missing logs</span></label>
+                  <label class="flex items-start gap-3 text-sm text-white/80"><input type="checkbox" v-model="wh.additional.ignoreOutsideShift" :disabled="readOnly || !wh.enabled" class="mt-0.5 h-4 w-4 rounded bg-white/10 accent-[#4aff7a]" /><span>Don't consider attendance hours outside shift timings for penalisation</span></label>
+                  <label class="flex items-start gap-3 text-sm text-white/80"><input type="checkbox" v-model="wh.additional.penaliseMissingLogs" :disabled="readOnly || !wh.enabled" class="mt-0.5 h-4 w-4 rounded bg-white/10 accent-[#4aff7a]" /><span>Penalise employee for any shortage in work hours caused by missing logs</span></label>
                 </div>
               </div>
             </section>
@@ -148,7 +145,7 @@
               <div class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
                 <div class="px-4 py-3 bg-white/10 border-b border-white/10 flex items-start justify-between gap-4">
                   <div><h3 class="text-[15px] font-semibold text-white/90">{{ activeReasonLabel }}</h3><p class="text-[13px] text-white/55 mt-0.5">Configure penalization for {{ activeReasonLabel.toLowerCase() }}</p></div>
-                  <UiSwitch v-if="form.rules[activeSection]" v-model="form.rules[activeSection].enabled" color="#5b4bb5" size="sm" :disabled="readOnly" :aria-label="`Enable ${activeReasonLabel} penalty`" />
+                  <UiSwitch v-if="form.rules[activeSection]" v-model="form.rules[activeSection].enabled" color="#4aff7a" size="sm" :disabled="readOnly" :aria-label="`Enable ${activeReasonLabel} penalty`" />
                 </div>
                 <div class="p-4 text-sm text-white/75">
                   {{ form.rules?.[activeSection]?.enabled ? 'Penalization is enabled for this reason. Detailed rules can be configured here.' : `No penalization for ${activeReasonLabel.toLowerCase()}` }}
@@ -218,7 +215,27 @@ const emptyPolicy = { id:'', name:'General Tracking Policy', effectiveFrom:new D
 const form = ref({ ...emptyPolicy }); const na = ref(defaultNA()); const wh = ref(defaultWH())
 const converter = ref({ expected: 30, period: 'MONTH', shiftHours: 60 })
 
-function normalizePolicy(p){ const base=p||emptyPolicy; return { ...emptyPolicy, ...base, effectiveFrom:(base.effectiveFrom||base.effective_from||emptyPolicy.effectiveFrom).slice(0,10), reasons:Array.isArray(base.reasons)&&base.reasons.length?base.reasons:emptyPolicy.reasons, rules:{ ...base.rules, NO_ATTENDANCE:{...defaultNA(), ...(base.rules?.NO_ATTENDANCE||{})}, WORK_HOURS_SHORTAGE:{...defaultWH(), ...(base.rules?.WORK_HOURS_SHORTAGE||{}), additional:{...defaultWH().additional, ...(base.rules?.WORK_HOURS_SHORTAGE?.additional||{})}, slabs: (base.rules?.WORK_HOURS_SHORTAGE?.slabs?.length?base.rules.WORK_HOURS_SHORTAGE.slabs:defaultWH().slabs).map(s=>({lessThanPercent:Number(s.lessThanPercent??0), deductDays:Number(s.deductDays??0)})) } } } }
+function normalizePolicy(p){ 
+  const base=p||emptyPolicy
+  const deductionMode = base.deductionMode || base.deduction_mode || emptyPolicy.deductionMode
+  const bufferDays = Number(base.bufferDays ?? base.buffer_days ?? emptyPolicy.bufferDays ?? 0)
+  const status = String(base.status || (base.is_active===false ? 'ARCHIVED' : 'ACTIVE')).toUpperCase()
+  return {
+    ...emptyPolicy,
+    ...base,
+    name: base.name || emptyPolicy.name,
+    status,
+    effectiveFrom:(base.effectiveFrom||base.effective_from||emptyPolicy.effectiveFrom).slice(0,10),
+    deductionMode,
+    bufferDays,
+    reasons:Array.isArray(base.reasons)&&base.reasons.length?base.reasons:emptyPolicy.reasons,
+    rules:{
+      ...base.rules,
+      NO_ATTENDANCE:{...defaultNA(), ...(base.rules?.NO_ATTENDANCE||{})},
+      WORK_HOURS_SHORTAGE:{...defaultWH(), ...(base.rules?.WORK_HOURS_SHORTAGE||{}), additional:{...defaultWH().additional, ...(base.rules?.WORK_HOURS_SHORTAGE?.additional||{})}, slabs: (base.rules?.WORK_HOURS_SHORTAGE?.slabs?.length?base.rules.WORK_HOURS_SHORTAGE.slabs:defaultWH().slabs).map(s=>({lessThanPercent:Number(s.lessThanPercent??0), deductDays:Number(s.deductDays??0)})) }
+    }
+  }
+}
 function snapshot() { return JSON.stringify({ form: form.value, na: na.value, wh: wh.value }) }
 const isDirty = computed(() => editMode.value && initialSnapshot.value && snapshot() !== initialSnapshot.value)
 const hasPolicyName = computed(() => String(form.value.name || '').trim().length > 0)
@@ -250,7 +267,6 @@ function selectSection(id){ activeSection.value=id }
 function onNavKeydown(e){ if(!['ArrowDown','ArrowUp'].includes(e.key)) return; e.preventDefault(); const idx=navItems.value.findIndex(i=>i.id===activeSection.value); const next=e.key==='ArrowDown'?Math.min(navItems.value.length-1,idx+1):Math.max(0,idx-1); activeSection.value=navItems.value[next].id; navRefs[next]?.focus?.() }
 function removeSlab(i){ if(readOnly.value) return; wh.value.slabs.splice(i,1) }
 function addSlab(){ if(readOnly.value) return; wh.value.slabs.push({ lessThanPercent:0, deductDays:0 }) }
-function startEdit(){ editMode.value=true; initialSnapshot.value=snapshot(); formError.value='' }
 function requestCancel(){
   if (saving.value) return
   if (isDirty.value && !window.confirm('Discard changes?')) return
@@ -285,10 +301,11 @@ async function save(){
     NO_ATTENDANCE: { ...na.value },
     WORK_HOURS_SHORTAGE: { ...wh.value, slabs: wh.value.slabs.map(s=>({ lessThanPercent:Number(s.lessThanPercent||0), deductDays:Number(s.deductDays||0) })) },
   }
+  const status = String(form.value.status || '').toUpperCase()
   const payload = {
     name: String(form.value.name||'').trim(),
     description: form.value.description || '',
-    status: form.value.status || 'ACTIVE',
+    status: status === 'ARCHIVED' ? 'ARCHIVED' : 'ACTIVE',
     is_default: !!form.value.is_default,
     effective_from: form.value.effectiveFrom || form.value.effective_from || '',
     deduction_mode: form.value.deductionMode || form.value.deduction_mode || 'LOSS_OF_PAY',

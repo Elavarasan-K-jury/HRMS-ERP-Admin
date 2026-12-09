@@ -10,7 +10,7 @@
             <!-- Header -->
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div>
-                    <p class="text-xs uppercase tracking-widest text-slate-400 font-semibold mb-1">
+                    <p class="text-xs uppercase tracking-widest text-white/60 font-semibold mb-1">
                         HRMS SYSTEM
                     </p>
 
@@ -19,7 +19,7 @@
                         Holiday Calendar {{ year }}
                     </h1>
 
-                    <p class="text-sm text-slate-400 mt-2">
+                    <p class="text-sm text-white/60 mt-2">
                         Company holidays, restricted holidays, and optional events for the year.
                     </p>
                 </div>
@@ -33,7 +33,7 @@
                         {{ year - 1 }}
                     </button>
 
-                    <div class="rounded-lg bg-white px-5 py-2 text-base text-slate-900 font-bold shadow-xl">
+                    <div class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl px-5 py-2 text-base text-white font-bold shadow-xl">
                         {{ year }}
                     </div>
 
@@ -76,7 +76,7 @@
             <div class="rounded-lg border border-white/30 overflow-hidden">
 
                 <div class="table-header">
-                    <div class="grid grid-cols-12 gap-4 text-xs uppercase tracking-widest text-slate-400 font-semibold">
+                    <div class="grid grid-cols-12 gap-4 text-xs uppercase tracking-widest text-white/60 font-semibold">
                         <div class="col-span-2">Date</div>
                         <div class="col-span-5">Holiday</div>
                         <div class="col-span-4 text-end">Region</div>
@@ -99,17 +99,21 @@
                                 <div class="desc" v-if="h.description">{{ h.description }}</div>
                             </div>
 
+                            <div class="col-span-4 flex items-center justify-end">
+                                <span class="region">{{ h.region || '—' }}</span>
+                            </div>
+
                             <div class="col-span-1 flex items-center justify-center">
-                                <span class="badge" :class="badgeClass(h.type)">
-                                    <span class="dot" :class="dotClass(h.type)"></span>
-                                    {{ typeLabel(h.type) }}
+                                <span class="badge" :class="badgeClass(h._type)">
+                                    <span class="dot" :class="dotClass(h._type)"></span>
+                                    {{ typeLabel(h._type) }}
                                 </span>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div v-else class="px-6 py-12 text-center text-slate-400 text-sm">
+                <div v-else class="px-6 py-12 text-center text-white/60 text-sm">
                     No holidays found for this filter.
                 </div>
 
@@ -145,10 +149,20 @@ onMounted(async () => {
     }, 1000);
 })
 
+/* ---- Normalize type: leave_optional marks a restricted/optional holiday ---- */
+const resolveType = (h) => {
+    const t = String(h?.type || 'PUBLIC').toUpperCase()
+    if (t === 'PUBLIC') {
+        return (h?.leave_optional === true || h?.leaveOptional === true) ? 'RESTRICTED' : 'PUBLIC'
+    }
+    return t
+}
+
 /* ---- Filter by active filter + year ---- */
 const filtered = computed(() => {
     return store.getHolidaysByYear()
-        .filter(h => activeFilter.value === 'all' || h.type === activeFilter.value)
+        .map(h => ({ ...h, _type: resolveType(h) }))
+        .filter(h => activeFilter.value === 'all' || h._type === activeFilter.value)
         .map(h => {
             const d = new Date(h.date)
             return {
@@ -173,36 +187,38 @@ const groupedHolidays = computed(() => {
 
 /* ---- Stats ---- */
 const stats = computed(() => {
-    const list = store.getHolidaysByYear()
+    const list = store.getHolidaysByYear().map(resolveType)
     return {
-        holiday: list.filter(h => h.type === 'PUBLIC').length,
-        restricted: list.filter(h => h.type === 'RESTRICTED').length,
-        optional: list.filter(h => h.type === 'OPTIONAL').length
+        holiday: list.filter(t => t === 'PUBLIC').length,
+        restricted: list.filter(t => t === 'RESTRICTED').length,
+        optional: list.filter(t => t === 'OPTIONAL').length
     }
 })
 
 /* ---- UI Helpers ---- */
 const typeLabel = t => ({
-    holiday: 'Holiday',
-    restricted: 'Restricted',
-    optional: 'Optional'
-}[t] || t)
+    PUBLIC: 'Holiday',
+    RESTRICTED: 'Restricted',
+    OPTIONAL: 'Optional',
+    WEEK_OFF: 'Week Off',
+    COMPANY_EVENT: 'Event'
+}[String(t).toUpperCase()] || t)
 
 const badgeClass = t => ({
-    holiday: 'badge-green',
-    restricted: 'badge-amber',
-    optional: 'badge-sky'
-}[t] || '')
+    PUBLIC: 'badge-green',
+    RESTRICTED: 'badge-amber',
+    OPTIONAL: 'badge-sky'
+}[String(t).toUpperCase()] || 'badge-green')
 
 
 /* ---- Year Navigation ---- */
 const prevYear = () => year.value--
 const nextYear = () => year.value++
 const dotClass = t => ({
-    public: 'dot-green',
-    restricted: 'dot-amber',
-    optional: 'dot-sky'
-}[t.toLowerCase()] || '');
+    PUBLIC: 'dot-green',
+    RESTRICTED: 'dot-amber',
+    OPTIONAL: 'dot-sky'
+}[String(t).toUpperCase()] || 'dot-green');
 </script>
 
 <style scoped>
@@ -231,7 +247,7 @@ const dotClass = t => ({
 }
 
 .month-title {
-    @apply px-6 py-4 text-xs uppercase tracking-widest text-slate-300 font-bold bg-white/5;
+    @apply px-6 py-4 text-xs uppercase tracking-widest text-white/70 font-bold bg-white/5;
 }
 
 .holiday-row {
@@ -243,7 +259,7 @@ const dotClass = t => ({
 }
 
 .weekday {
-    @apply text-xs text-slate-400;
+    @apply text-xs text-white/60;
 }
 
 .name {
@@ -251,11 +267,11 @@ const dotClass = t => ({
 }
 
 .desc {
-    @apply text-xs text-slate-400 mt-1;
+    @apply text-xs text-white/60 mt-1;
 }
 
 .region {
-    @apply text-sm text-slate-300;
+    @apply text-sm text-white/70;
 }
 
 .badge {

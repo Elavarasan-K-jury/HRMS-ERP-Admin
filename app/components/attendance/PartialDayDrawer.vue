@@ -13,22 +13,20 @@
           aria-modal="true"
           aria-labelledby="pd-title"
           tabindex="-1"
-          class="pd-drawer flex h-[100dvh] w-full max-w-[450px] flex-col bg-white/10 dark:bg-[#1c2b3a]/95 backdrop-blur-2xl border-l border-white/20 text-white shadow-[-16px_0_48px_rgba(0,0,0,.45)] outline-none"
-          style="--pd-surface:transparent;--pd-text:#e8edf3;--pd-muted:#9fb0c3;--pd-label:#e8edf3;--pd-border:rgba(255,255,255,.2);--pd-divider:rgba(255,255,255,.12);--pd-placeholder:#9fb0c3;--pd-primary:#5b4bb5;--pd-primary-hover:#4b3fa0;--pd-primary-disabled:#a99fd8;--pd-radius:4px;--pd-focus:#5b4bb5;"
+          class="pd-drawer flex h-[100dvh] w-full max-w-[450px] flex-col overflow-hidden border-l border-white/15 bg-[#0F1B2A]/90 backdrop-blur-2xl text-white shadow-[-24px_0_80px_rgba(0,0,0,0.7)] outline-none min-[480px]:h-full min-[480px]:w-[448px] min-[480px]:max-w-[100vw]"
+          style="--pd-surface:transparent;--pd-text:#e8edf3;--pd-muted:#9fb0c3;--pd-label:#e8edf3;--pd-border:rgba(255,255,255,.2);--pd-divider:rgba(255,255,255,.12);--pd-placeholder:#9fb0c3;--pd-primary:#4aff7a;--pd-primary-hover:#3ad967;--pd-primary-disabled:#8fe6a8;--pd-radius:6px;--pd-focus:#4aff7a;"
           @keydown.esc.prevent="onCloseAttempt"
         >
-          <header class="shrink-0 border-b border-[var(--pd-divider)] px-6 py-6">
-            <div class="flex items-center justify-between gap-3">
-              <h2 id="pd-title" class="text-[22px] font-normal leading-tight text-[var(--pd-text)]">Request partial day</h2>
-              <button
-                type="button"
-                aria-label="Close"
-                class="rounded p-1 text-[var(--pd-muted)] transition hover:text-[var(--pd-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pd-focus)]"
-                @click="onCloseAttempt"
-              >
-                <Icon name="lucide:x" class="h-6 w-6" />
-              </button>
-            </div>
+          <header class="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-3 border-b border-white/15 bg-[#0F1B2A]/80 backdrop-blur-2xl px-5 py-4">
+            <h2 id="pd-title" class="text-xl font-medium leading-tight text-white/90">Request partial day</h2>
+            <button
+              type="button"
+              aria-label="Close"
+              class="shrink-0 rounded p-1 text-white/50 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+              @click="onCloseAttempt"
+            >
+              <Icon name="lucide:x" class="h-5 w-5" />
+            </button>
           </header>
 
           <div class="min-h-0 flex-1 overflow-y-auto px-6 py-6">
@@ -51,20 +49,28 @@
               </div>
 
               <fieldset>
-                <legend class="mb-3 block text-[16px] text-[var(--pd-label)]">Request type</legend>
-                <label class="inline-flex cursor-pointer items-center gap-3">
-                  <input v-model="form.type" type="radio" name="pd-type" value="LATE_ARRIVAL" class="sr-only" />
-                  <span class="flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--pd-primary)]">
-                    <span v-if="form.type === 'LATE_ARRIVAL'" class="h-2.5 w-2.5 rounded-full bg-[var(--pd-primary)]" />
-                  </span>
-                  <span class="text-[16px] text-[var(--pd-text)]">Late Arrival</span>
-                </label>
+                <legend class="mb-3 block text-[16px] text-[var(--pd-label)]">Request type <span class="text-red-500">*</span></legend>
+                <div class="flex flex-row flex-wrap items-center gap-6">
+                  <label class="inline-flex cursor-pointer items-center gap-3">
+                    <input v-model="form.type" type="radio" name="pd-type" value="LATE_ARRIVAL" class="sr-only" />
+                    <span class="flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--pd-primary)]">
+                      <span v-if="form.type === 'LATE_ARRIVAL'" class="h-2.5 w-2.5 rounded-full bg-[var(--pd-primary)]" />
+                    </span>
+                    <span class="text-[16px] text-[var(--pd-text)]">Late Arrival</span>
+                  </label>
+                  <label class="inline-flex cursor-pointer items-center gap-3">
+                    <input v-model="form.type" type="radio" name="pd-type" value="LEAVE_EARLY" class="sr-only" />
+                    <span class="flex h-5 w-5 items-center justify-center rounded-full border-2 border-[var(--pd-primary)]">
+                      <span v-if="form.type === 'LEAVE_EARLY'" class="h-2.5 w-2.5 rounded-full bg-[var(--pd-primary)]" />
+                    </span>
+                    <span class="text-[16px] text-[var(--pd-text)]">Leave Early</span>
+                  </label>
+                </div>
               </fieldset>
 
               <div>
-                <label for="pd-minutes" class="mb-2 block text-[16px] text-[var(--pd-label)]">Will come late by <span class="text-red-500">*</span></label>
+                <label for="pd-minutes" class="mb-2 block text-[16px] text-[var(--pd-label)]">{{ minutesLabel }} <span class="text-red-500">*</span></label>
                 <div class="flex flex-wrap items-center gap-3">
-                  <span class="text-[16px] text-[var(--pd-text)]">Will come late by</span>
                   <input
                     id="pd-minutes"
                     v-model.number="form.lateByMinutes"
@@ -136,11 +142,11 @@
             </div>
           </div>
 
-          <footer class="shrink-0 border-t border-[var(--pd-divider)] bg-[var(--pd-surface)] px-6 py-4">
+          <footer class="shrink-0 border-t border-white/15 bg-[#0F1B2A]/80 px-5 py-4">
             <div class="flex justify-end gap-3">
               <button
                 type="button"
-                class="h-11 min-w-[100px] rounded-[var(--pd-radius)] border border-[var(--pd-border)] px-4 text-[16px] text-[var(--pd-text)] transition hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pd-focus)]"
+                class="h-10 min-w-[96px] rounded-md border border-white/20 px-4 text-sm text-white/85 transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
                 @click="onCloseAttempt"
               >
                 Cancel
@@ -148,7 +154,7 @@
               <button
                 type="button"
                 :disabled="!canSubmit || submitting"
-                class="inline-flex h-11 min-w-[100px] items-center justify-center rounded-[var(--pd-radius)] bg-[var(--pd-primary)] px-4 text-[16px] text-white transition hover:bg-[var(--pd-primary-hover)] disabled:cursor-not-allowed disabled:bg-[var(--pd-primary-disabled)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pd-focus)]"
+                class="inline-flex h-10 min-w-[96px] items-center justify-center rounded-md bg-[var(--pd-primary)] px-4 text-sm font-semibold text-[#0d151c] transition hover:bg-[var(--pd-primary-hover)] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
                 @click="submit"
               >
                 <Icon v-if="submitting" name="lucide:loader-2" class="mr-2 h-4 w-4 animate-spin" />
@@ -168,6 +174,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   maxMinutes: { type: Number, default: 540 },
+  initialDate: { type: String, default: '' },
   holidays: { type: Array, default: () => [] },
   weeklyOffDays: { type: Array, default: () => [0] }, // 0=Sun
 })
@@ -190,15 +197,18 @@ const form = reactive({ date: '', type: 'LATE_ARRIVAL', lateByMinutes: null, not
 const errors = reactive({ date: '', lateByMinutes: '' })
 const initialSnapshot = ref('')
 
+const minutesLabel = computed(() => form.type === 'LEAVE_EARLY' ? 'Will leave early by' : 'Will come late by')
 const isDirty = computed(() => JSON.stringify({ ...form, notify: selectedEmployees.value.map(e => e.id) }) !== initialSnapshot.value)
 const canSubmit = computed(() => !!form.date && !errors.date && Number.isInteger(form.lateByMinutes) && form.lateByMinutes >= 1 && form.lateByMinutes <= props.maxMinutes && !errors.lateByMinutes)
+
+watch(() => form.type, () => { errors.lateByMinutes = '' })
 
 function snapshot() {
   initialSnapshot.value = JSON.stringify({ ...form, notify: selectedEmployees.value.map(e => e.id) })
 }
 
 function reset() {
-  form.date = ''
+  form.date = props.initialDate || ''
   form.type = 'LATE_ARRIVAL'
   form.lateByMinutes = null
   form.note = ''
@@ -308,28 +318,28 @@ async function submit() {
   try {
     const payload = {
       date: form.date,
-      type: 'LATE_ARRIVAL',
+      type: form.type,
       lateByMinutes: Number(form.lateByMinutes),
       note: (form.note || '').trim(),
       notifyEmployeeIds: selectedEmployees.value.map(e => e.id),
     }
-    try {
-      await $api.post('/attendance/partial-day-requests', payload)
-    } catch (e) {
-      const status = e?.response?.status
-      const msg = e?.response?.data?.message || e?.response?.data?.error || ''
-      if (/already exists|duplicate/i.test(msg)) throw e
-      if (status && status !== 404 && status !== 501) throw e
-      // Mock fallback when backend endpoint is unavailable
-      await new Promise((r) => setTimeout(r, 350))
-    }
-    toast.success({ title: 'Partial day request submitted', message: 'Your request was submitted for approval.', timeout: 2500 })
+    const { data } = await $api.post('/attendance/partial-day-requests', payload)
+    const sentForApproval = data?.approval_started !== false
+    toast.success({
+      title: 'Partial day request submitted',
+      message: sentForApproval ? 'Your request was submitted for approval.' : 'Your request was submitted. HR will review it.',
+      timeout: 2500,
+    })
     emit('submitted', payload)
     emit('update:modelValue', false)
   } catch (err) {
     const msg = err?.response?.data?.message || err?.response?.data?.error || err?.message || 'Could not submit request'
-    if (/already exists|duplicate/i.test(msg)) errors.date = 'A request already exists for this date'
-    toast.error({ title: 'Request failed', message: msg, timeout: 3500 })
+    if (/already exists|duplicate/i.test(msg)) {
+      errors.date = 'A partial day request already exists for this date'
+      toast.error({ title: 'Request failed', message: 'A partial day request already exists for this date.', timeout: 3500 })
+    } else {
+      toast.error({ title: 'Request failed', message: msg, timeout: 3500 })
+    }
   } finally {
     submitting.value = false
   }

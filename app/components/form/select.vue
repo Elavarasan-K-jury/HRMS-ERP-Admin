@@ -59,7 +59,8 @@
                                     : isSelected(opt)
                                         ? 'bg-white/10 cursor-pointer'
                                         : 'hover:bg-white/5 cursor-pointer',
-                            ]" @click="handleChoose(opt)">
+                            ]" :style="opt && typeof opt === 'object' && opt.depth ? { paddingLeft: `${14 + opt.depth * 18}px` } : null"
+                            @click="handleChoose(opt)">
                             <Icon v-if="opt.icon" :name="opt.icon" class="opacity-90 w-4 h-4 flex-shrink-0 mt-0.5" />
                             <span class="text-sm flex-1 leading-snug text-white option-label">
                                 {{ labelOf(opt) }}

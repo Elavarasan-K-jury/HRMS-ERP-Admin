@@ -202,7 +202,7 @@ onBeforeUnmount(()=>{ document.body.style.overflow=prevOverflow; document.remove
 </script>
 
 <style scoped>
-.cho-overlay{--overlay-bg:#0f1c2b;--card:#0f1c2b;--table-head:#172a45;--border:#1e3550;--text:#e8eef6;--muted:#9fb0c3;--link:#4aa3f0;--icon-bg:#16263a;--success:#6fbf73;--danger:#e5534b;--warn:#e0a84a;position:fixed;inset:0;z-index:400;background:var(--overlay-bg);color:var(--text);font-family:"Proxima Nova",Inter,system-ui,-apple-system,sans-serif;overflow-y:auto;}
+.cho-overlay{--overlay-bg:#0f1c2b;--card:#0f1c2b;--table-head:#172a45;--border:#1e3550;--text:#e8eef6;--muted:#9fb0c3;--link:#4aff7a;--icon-bg:#16263a;--success:#6fbf73;--danger:#e5534b;--warn:#e0a84a;position:fixed;inset:0;z-index:400;background:var(--overlay-bg);color:var(--text);font-family:"Proxima Nova",Inter,system-ui,-apple-system,sans-serif;overflow-y:auto;}
 .cho-shell{min-height:100%;}
 .cho-header{position:sticky;top:0;z-index:10;height:44px;padding:0 15px;border-bottom:1px solid var(--border);background:var(--overlay-bg);display:flex;align-items:center;justify-content:space-between;}
 .cho-title{margin:0;font-size:16px;font-weight:400;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:12px;}

@@ -1,6 +1,6 @@
 <template>
     <section
-        class="h-full rounded-lg bg-white/10 border border-white/20 backdrop-blur-2xl shadow-[0_18px_60px_rgba(0,0,0,0.85)] p-4 md:p-5 flex flex-col gap-4">
+        class="h-full rounded-lg bg-white/10 border border-white/15 backdrop-blur-xl shadow-lg p-4 md:p-5 flex flex-col gap-4">
         <header>
             <p class="text-[11px] uppercase tracking-[0.28em] text-white/40 font-semibold">
                 Actions
@@ -81,7 +81,7 @@ import { useEmployeeAttendanceStore as useClockAttendanceStore } from '../../sto
 const props = defineProps({
     remoteFlags: {
         type: Object,
-        default: () => ({ workFromHome: false, onDuty: false }),
+        default: () => ({ workFromHome: false }),
     },
 })
 
@@ -156,12 +156,6 @@ const sinceLastLoginLabel = computed(() => {
 })
 
 const quickActions = computed(() => [
-    ...(props.remoteFlags?.workFromHome
-        ? [{ id: 'wfh', label: 'Work From Home', icon: 'lucide:house', testId: 'action-wfh' }]
-        : []),
-    ...(props.remoteFlags?.onDuty
-        ? [{ id: 'on-duty', label: 'On Duty', icon: 'lucide:briefcase', testId: 'action-on-duty' }]
-        : []),
     { id: 'partial-day', label: 'Partial Day Request', icon: 'lucide:calendar-clock', testId: 'action-partial-day' },
     { id: 'attendance-policy', label: 'Attendance Policy', icon: 'lucide:shield-check', testId: 'action-attendance-policy' },
 ])

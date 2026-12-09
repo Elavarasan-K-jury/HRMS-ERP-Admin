@@ -8,15 +8,11 @@
 
         <template v-else>
             <!-- Header -->
-            <div class="flex flex-col gap-3">
-                <div>
-                    <p class="text-xs uppercase tracking-widest text-white/60 font-semibold mb-1">Organization Attendance</p>
-                    <h1 class="text-2xl md:text-3xl font-bold">Employee Attendance</h1>
-                    <p class="text-sm text-white/50 mt-1">Filter by employee, department, dates, and penalty; review check-in/out counts per day.</p>
-                </div>
+            <div class="flex flex-col gap-2">
+                <p class="text-xs text-white/50">Filter by employee, department, dates, and penalty; review check-in/out counts per day.</p>
 
                 <!-- Filters -->
-                <div class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl p-3">
+                <div class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl p-3">
                     <div class="text-[11px] uppercase tracking-[0.2em] text-white/55 font-semibold mb-2">Filters</div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-8 gap-2">
                         <FormSelect v-model="year" :options="years" color="#fff" placeholder="Year" :clearable="false" />
@@ -24,15 +20,15 @@
                         <FormSelect v-model="filterEmployee" :options="employeeOptions" color="#fff" placeholder="All Employees" />
                         <FormSelect v-model="filterDepartment" :options="departmentOptions" color="#fff" placeholder="All Departments" />
                         <FormSelect v-if="hasSubDepartments" v-model="filterSubDepartment" :options="subDepartmentOptions" color="#fff" placeholder="All Sub Departments" />
-                        <input v-model="filterStartDate" type="date" class="w-full rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white [color-scheme:dark] focus:outline-none focus:border-white/30" aria-label="Start Date" />
-                        <input v-model="filterEndDate" type="date" class="w-full rounded-2xl border border-white/15 bg-white/10 px-3 py-2 text-sm text-white [color-scheme:dark] focus:outline-none focus:border-white/30" aria-label="End Date" />
+                        <input v-model="filterStartDate" type="date" class="w-full rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-sm text-white [color-scheme:dark] focus:outline-none focus:border-white/30" aria-label="Start Date" />
+                        <input v-model="filterEndDate" type="date" class="w-full rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-sm text-white [color-scheme:dark] focus:outline-none focus:border-white/30" aria-label="End Date" />
                         <FormSelect v-model="filterPenalty" :options="penaltyOptions" color="#fff" placeholder="Penalty" />
                     </div>
                 </div>
 
             </div>
             <!-- Attendance Table -->
-            <div class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
+            <div class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm min-w-[1100px]">
                         <thead>
@@ -67,15 +63,16 @@
                                 <td class="px-3 py-3 text-white/80 font-mono">{{ formatTime(att.check_out) || '—' }}</td>
                                 <td class="px-3 py-3 text-white/80">{{ checkinCount(att) }} / {{ checkoutCount(att) }}</td>
                                 <td class="px-3 py-3">
-                                    <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] border" :class="penaltyValue(att) > 0 ? 'bg-red-500/20 text-red-300 border-red-500/30' : 'bg-white/10 text-white/60 border-white/15'">{{ penaltyValue(att) > 0 ? penaltyValue(att) : '—' }}</span>
+                                    <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] border" :class="penaltyValue(att) > 0 ? 'bg-red-500/20 text-red-300 border-red-500/30' : 'bg-white/10 text-white/60 border-white/15'" :title="penaltyTitle(att)">{{ penaltyLabel(att) }}</span>
                                 </td>
                                 <td class="px-3 py-3">
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium border" :class="statusChipClass(att.status)">
-                                        <span class="h-1.5 w-1.5 rounded-full mr-1.5" :class="statusDotClass(att.status)"></span>{{ att.status }}
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium border" :class="statusChipClass(displayStatus(att))" :title="statusTitle(att)">
+                                        <span class="h-1.5 w-1.5 rounded-full mr-1.5" :class="statusDotClass(displayStatus(att))"></span>{{ displayStatus(att) }}
                                     </span>
                                 </td>
                                 <td class="px-3 py-3 text-right">
-                                    <button @click="openRegulariseModal(att, att._date)" class="px-3 py-1.5 text-[11px] font-medium rounded-lg border border-white/20 text-white/80 hover:bg-white/10 transition">Regularise</button>
+                                    <button v-if="!canRegularise(att)" disabled class="px-3 py-1.5 text-[11px] font-medium rounded-lg border border-white/10 text-white/40 cursor-not-allowed">{{ actionLabel(att) }}</button>
+                                    <button v-else @click="openRegulariseModal(att, att._date)" class="px-3 py-1.5 text-[11px] font-medium rounded-lg border border-white/20 text-white/80 hover:bg-white/10 transition">Regularise</button>
                                 </td>
                             </tr>
                             <tr v-if="!filteredRows.length">
@@ -92,7 +89,7 @@
     <Teleport to="body">
         <div v-if="showRegulariseModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
             @click.self="showRegulariseModal = false">
-            <div class="bg-gray-900 border border-white/15 rounded-xl w-full max-w-md p-6 shadow-2xl">
+            <div class="bg-white/10 backdrop-blur-2xl border border-white/15 rounded-lg w-full max-w-md p-6 shadow-2xl">
                 <h3 class="text-lg font-semibold text-white/90 mb-4">Regularise Attendance</h3>
                 <div v-if="regStore.usage.remaining === 0" class="mb-4 p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-red-300 text-sm">
                     {{ regStore.usage.max }} regularization(s) already done for this month. You cannot submit more this month.
@@ -315,8 +312,49 @@ const penaltyOptions = [
 ]
 
 function penaltyValue(att) {
-    const v = att?.penalty ?? att?.penalty_amount ?? att?.penaltyMinutes ?? att?.penalty_minutes ?? att?.late_arrival_minutes ?? 0
-    return Number(v) || 0
+    const penalized = att?.is_penalized ?? att?.isPenalized ?? false
+    const days = Number(att?.penalty_days ?? att?.penaltyDays ?? 0) || 0
+    return penalized && days > 0 ? days : 0
+}
+function penaltyLabel(att) {
+    const days = penaltyValue(att)
+    if (!days) return '—'
+    return `${days} day${days === 1 ? '' : 's'}`
+}
+function penaltyTitle(att) {
+    if (!penaltyValue(att)) return ''
+    const reason = String(att?.penalty_reason ?? att?.penaltyReason ?? '').replace(/_/g, ' ').toLowerCase()
+    const type = String(att?.penalty_type ?? att?.penaltyType ?? '').replace(/_/g, ' ').toLowerCase()
+    return [reason, type].filter(Boolean).join(' · ')
+}
+function regStatus(att) {
+    return String(att?.regularisation_status ?? att?.regularisationStatus ?? '').toUpperCase()
+}
+function displayStatus(att) {
+    const rs = regStatus(att)
+    if (rs === 'PENDING') return 'PENDING'
+    if (rs === 'APPROVED') return 'REGULARISED'
+    if (rs === 'REJECTED') return 'REJECTED'
+    if (rs === 'CANCELLED') return 'CANCELLED'
+    if (String(att?.mode || '').toUpperCase() === 'ON_DUTY') return 'ON DUTY'
+    return att?.status || 'PENDING'
+}
+function statusTitle(att) {
+    const minutes = Number(att?.late_arrival_minutes ?? att?.lateArrivalMinutes ?? 0) || 0
+    return minutes > 0 ? `Late by ${minutes} min` : ''
+}
+function canRegularise(att) {
+    const rs = regStatus(att)
+    if (rs === 'PENDING' || rs === 'APPROVED') return false
+    if (att?.status === 'REGULARISED') return false
+    if (String(att?.mode || '').toUpperCase() === 'ON_DUTY') return false
+    return true
+}
+function actionLabel(att) {
+    const rs = regStatus(att)
+    if (rs === 'PENDING') return 'Requested'
+    if (rs === 'APPROVED' || att?.status === 'REGULARISED') return 'Regularised'
+    return 'Regularise'
 }
 function checkinCount(att) { return (att?.logs || []).filter(l => l.type === 'CHECK_IN').length }
 function checkoutCount(att) { return (att?.logs || []).filter(l => l.type === 'CHECK_OUT').length }
@@ -409,6 +447,9 @@ const submitRegularise = async () => {
         if (result.success) {
             showRegulariseModal.value = false
             toast?.success?.({ title: 'Regularization request submitted', timeout: 2500 })
+            const y = year.value?.value ?? year.value
+            const m = month.value?.value ?? month.value
+            if (y && m) await store.fetchMonthlyAttendance(`${y}-${m}`)
         } else {
             toast?.error?.({ title: result.error || 'Failed to submit regularization', timeout: 3500 })
         }
@@ -493,6 +534,23 @@ const statusChipClass = (status) => {
             return 'border-orange-400/60 bg-orange-500/10 text-orange-100'
         case 'ABSENT':
             return 'border-rose-400/60 bg-rose-500/10 text-rose-100'
+        case 'REGULARISED':
+            return 'border-sky-400/60 bg-sky-500/10 text-sky-100'
+        case 'PENDING':
+            return 'border-amber-400/60 bg-amber-500/10 text-amber-100'
+        case 'REJECTED':
+            return 'border-rose-400/60 bg-rose-500/10 text-rose-100'
+        case 'CANCELLED':
+            return 'border-white/30 bg-white/10 text-white/70'
+        case 'LEAVE':
+            return 'border-violet-400/60 bg-violet-500/10 text-violet-100'
+        case 'HOLIDAY':
+            return 'border-cyan-400/60 bg-cyan-500/10 text-cyan-100'
+        case 'WEEKLY_OFF':
+        case 'WEEK_OFF':
+            return 'border-fuchsia-400/60 bg-fuchsia-500/10 text-fuchsia-100'
+        case 'ON DUTY':
+            return 'border-sky-400/60 bg-sky-500/10 text-sky-100'
         default:
             return 'border-white/40 bg-white/10 text-white'
     }
@@ -508,13 +566,30 @@ const statusDotClass = (status) => {
             return 'bg-orange-400'
         case 'ABSENT':
             return 'bg-rose-400'
+        case 'REGULARISED':
+            return 'bg-sky-400'
+        case 'PENDING':
+            return 'bg-amber-400'
+        case 'REJECTED':
+            return 'bg-rose-400'
+        case 'CANCELLED':
+            return 'bg-white/70'
+        case 'LEAVE':
+            return 'bg-violet-400'
+        case 'HOLIDAY':
+            return 'bg-cyan-400'
+        case 'WEEKLY_OFF':
+        case 'WEEK_OFF':
+            return 'bg-fuchsia-400'
+        case 'ON DUTY':
+            return 'bg-sky-400'
         default:
             return 'bg-white'
     }
 }
 
 const dayPresentCount = (day) =>
-    day.attendance.filter(a => a.status === 'PRESENT' || a.status === 'HALF_DAY' || a.status === 'LATE').length
+    day.attendance.filter(a => a.status === 'PRESENT' || a.status === 'HALF_DAY' || a.status === 'LATE' || String(a.mode || '').toUpperCase() === 'ON_DUTY').length
 
 const dayAbsentCount = (day) =>
     day.attendance.filter(a => a.status === 'ABSENT').length

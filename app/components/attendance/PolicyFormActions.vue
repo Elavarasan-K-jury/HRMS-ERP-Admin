@@ -12,14 +12,14 @@
     />
     <div class="relative group">
       <UiButton
-        color="#5b4bb5"
+        color="#4aff7a"
         text="Save"
         size="sm"
         :fill-opacity="0.95"
         :frost-opacity="0"
         :loading="saving"
         :disabled="saving || !canSave"
-        class="!text-white font-semibold"
+        class="!text-[#0d151c] font-semibold"
         data-testid="policy-form-save"
         @click="$emit('save')"
       />

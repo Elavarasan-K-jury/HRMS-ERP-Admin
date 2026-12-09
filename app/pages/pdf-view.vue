@@ -20,7 +20,7 @@
                backdrop-blur-2xl overflow-hidden flex flex-col">
                 <!-- Top bar -->
                 <div class="px-4 sm:px-5 py-2.5 border-b border-white/20
-                 bg-white-10 backdrop-blur-md flex items-center justify-between gap-3">
+                 bg-white/10 backdrop-blur-md flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3">
 
                         <div class="flex flex-col">

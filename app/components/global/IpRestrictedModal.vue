@@ -2,7 +2,7 @@
     <UiModal v-model="open" title="Access restricted" size="sm" :showClose="false" :showFooter="true"
         :zIndex="150">
         <template #default>
-            <div data-testid="ip-restricted-modal" class="space-y-3 text-sm text-gray-300">
+            <div data-testid="ip-restricted-modal" class="space-y-3 text-sm text-white/70">
                 <p class="font-semibold text-white text-base" data-testid="ip-restricted-message">
                     {{ message }}
                 </p>
@@ -15,7 +15,7 @@
         <template #footer>
             <div class="flex w-full items-center justify-end gap-3">
                 <button type="button" data-testid="ip-restricted-logout" @click="onLogout"
-                    class="rounded-lg border border-white/20 px-4 py-2 text-sm text-gray-300 transition-colors hover:border-white/40 hover:text-white">
+                    class="rounded-lg border border-white/20 px-4 py-2 text-sm text-white/70 transition-colors hover:border-white/40 hover:text-white">
                     Back to login
                 </button>
                 <button type="button" data-testid="ip-restricted-retry" @click="onRetry"

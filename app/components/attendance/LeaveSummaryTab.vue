@@ -391,7 +391,7 @@ const maxWeekly = computed(() => Math.max(1, ...summary.value.weeklyPattern))
 const maxMonthly = computed(() => Math.max(1, ...summary.value.monthlyStats))
 const donutSegments = computed(() => {
   const total = summary.value.consumedByType.reduce((s, x) => s + (Number(x.value)||0), 0) || 1
-  const colors = ['var(--ls-chart-blue)','var(--ls-salmon)','#9b8cc4','#4aa3f0']
+  const colors = ['var(--ls-chart-blue)','var(--ls-salmon)','#9b8cc4','#4aff7a']
   let offset = 0
   return summary.value.consumedByType.map((x, i) => { const pct = (Number(x.value)||0)/total*100; const seg = { ...x, pct, offset, color: colors[i%colors.length] }; offset += pct; return seg })
 })
@@ -549,8 +549,8 @@ const BALANCE_COLORS = {
   earned: { strong:'#55b9c4', light:'#55b9c4' },
   menstrual: { strong:'#f0c230', light:'#f0c230' },
   sick: { strong:'#5b9bd5', light:'#b9d3ee' },
-  comp: { strong:'#7bbcff', light:'#2a3b50' },
-  default: { strong:'#7bbcff', light:'#1d2a3d' },
+  comp: { strong:'#4aff7a', light:'#2a3b50' },
+  default: { strong:'#4aff7a', light:'#1d2a3d' },
 }
 function colorForBalance(name='') {
   const n = name.toLowerCase()
@@ -801,8 +801,8 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc); clearTimeo
 </script>
 
 <style scoped>
-.leave-summary{--ls-bg:rgba(255,255,255,0.04);--ls-nav:#0f1d2c;--ls-card:rgba(255,255,255,0.08);--ls-border:rgba(255,255,255,0.15);--ls-text:#e8eef6;--ls-muted:rgba(255,255,255,0.55);--ls-label:rgba(255,255,255,0.55);--ls-link:#7bbcff;--ls-accent:#2d6bc9;--ls-primary:#5b4bb5;--ls-primary-text:#ffffff;--ls-bar:#8e7fc0;--ls-salmon:#e08a85;--ls-chart-blue:#6b9bd0;--ls-donut-track:rgba(255,255,255,0.12);--ls-icon-bg:rgba(255,255,255,0.1);color:var(--ls-text);font-family:"Proxima Nova",Inter,system-ui,-apple-system,sans-serif;padding:8px;min-height:100%;}
-.leave-summary[data-theme="light"]{--ls-bg:#f6f7fb;--ls-card:#ffffff;--ls-border:#e6e8ef;--ls-text:#1f2430;--ls-muted:#6b7280;--ls-label:#8a90a0;--ls-primary:#5b4bb5;--ls-primary-text:#ffffff;--ls-bar:#9b8cc4;--ls-donut-a:#c4bd9f;--ls-chart-blue:#9b8cc4;--ls-donut-track:#eceef4;}
+.leave-summary{--ls-bg:rgba(255,255,255,0.04);--ls-nav:#0f1d2c;--ls-card:rgba(255,255,255,0.08);--ls-border:rgba(255,255,255,0.15);--ls-text:#e8eef6;--ls-muted:rgba(255,255,255,0.55);--ls-label:rgba(255,255,255,0.55);--ls-link:#4aff7a;--ls-accent:#3ad967;--ls-primary:#4aff7a;--ls-primary-text:#0d151c;--ls-bar:#8e7fc0;--ls-salmon:#e08a85;--ls-chart-blue:#6b9bd0;--ls-donut-track:rgba(255,255,255,0.12);--ls-icon-bg:rgba(255,255,255,0.1);color:var(--ls-text);font-family:"Proxima Nova",Inter,system-ui,-apple-system,sans-serif;padding:8px;min-height:100%;}
+.leave-summary[data-theme="light"]{--ls-bg:#f6f7fb;--ls-card:#ffffff;--ls-border:#e6e8ef;--ls-text:#1f2430;--ls-muted:#6b7280;--ls-label:#8a90a0;--ls-primary:#4aff7a;--ls-primary-text:#0d151c;--ls-bar:#9b8cc4;--ls-donut-a:#c4bd9f;--ls-chart-blue:#9b8cc4;--ls-donut-track:#eceef4;}
 .ls-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px;}
 .ls-title,.ls-section-title{font-size:17px;font-weight:400;margin:0;color:var(--ls-text);}
 .ls-section-title{margin:24px 0 16px;}
@@ -841,7 +841,7 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc); clearTimeo
 .ls-note{margin-top:12px;font-size:13px;color:var(--ls-text);}
 .ls-attach{background:none;border:0;color:var(--ls-muted);font:inherit;display:inline-flex;align-items:center;gap:2px;cursor:pointer;vertical-align:middle;}
 .ls-actions{padding:16px;min-height:192px;display:flex;flex-direction:column;gap:12px;align-items:stretch;}
-.ls-primary-btn{background:var(--ls-primary);color:var(--ls-primary-text);border:0;border-radius:8px;width:100%;height:40px;padding:0 16px;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 4px 12px rgba(91,75,181,.35);}
+.ls-primary-btn{background:var(--ls-primary);color:var(--ls-primary-text);border:0;border-radius:8px;width:100%;height:40px;padding:0 16px;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 4px 12px rgba(74,255,122,.30);}
 .ls-links{display:flex;flex-direction:column;gap:0;margin-top:6px;}
 .ls-link{font-size:12px;text-align:left;width:fit-content;line-height:23px;color:var(--ls-link);}
 .ls-stats-grid{display:grid;grid-template-columns:1fr 1fr 2fr;gap:20px;margin-top:16px;}
@@ -930,7 +930,7 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc); clearTimeo
 .ld-tab.active{background:rgba(255,255,255,0.04);border-color:#2d4363;color:#fff;}
 .ld-history-card,.ld-policy-card{margin-top:20px;border:1px solid #1e3550;border-radius:3px;background:#0c1a28;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;}
 .ld-spinner-wrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:200px;}
-.ld-spinner{width:40px;height:40px;border:3px solid rgba(45,107,201,.2);border-top-color:#2d6bc9;border-radius:999px;animation:ldspin .8s linear infinite;}
+.ld-spinner{width:40px;height:40px;border:3px solid rgba(45,107,201,.2);border-top-color:#3ad967;border-radius:999px;animation:ldspin .8s linear infinite;}
 @keyframes ldspin{to{transform:rotate(360deg)}}
 .ld-table-head{display:grid;grid-template-columns:175px 150px 150px 1fr;height:40px;background:#14283f;border-bottom:1px solid #1e3550;font-size:13px;color:#e8eef6;align-items:center;padding:0 24px;flex-shrink:0;}
 .ld-table-body{overflow-y:auto;flex:1;min-height:0;}
@@ -941,7 +941,7 @@ onBeforeUnmount(() => { document.removeEventListener('click', onDoc); clearTimeo
 .ld-pill-neg{color:#e5534b;background:rgba(229,83,75,.15);}
 .ld-pill-pos{color:#6fbf73;background:rgba(111,191,115,.15);}
 .ld-pill-zero{color:#9fb0c3;background:rgba(159,176,195,.12);}
-.ld-view-more{border:0;background:none;color:#4aa3f0;font:inherit;cursor:pointer;padding:0;}
+.ld-view-more{border:0;background:none;color:#4aff7a;font:inherit;cursor:pointer;padding:0;}
 .ld-view-more:hover{text-decoration:underline;}
 .ld-empty{padding:24px;color:#9fb0c3;font-size:14px;}
 .ld-policy-body{padding:24px;overflow:auto;}

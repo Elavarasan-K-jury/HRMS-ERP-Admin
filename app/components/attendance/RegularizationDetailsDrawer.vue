@@ -5,8 +5,8 @@
                 @click.self="close">
                 <section ref="panelRef" role="dialog" aria-modal="true" aria-labelledby="reg-details-title"
                     tabindex="-1" @keydown="onKeydown"
-                    class="flex h-full w-screen flex-col border-l border-[#2A3B50] bg-[#0F1B2A] text-white shadow-[-24px_0_80px_rgba(0,0,0,0.7)] outline-none min-[480px]:w-[400px] min-[480px]:max-w-[100vw]">
-                    <header class="flex shrink-0 items-center justify-between border-b border-[#2A3B50] px-5 py-4">
+                    class="flex h-full w-screen flex-col border-l border-white/15 bg-[#0F1B2A]/90 backdrop-blur-2xl text-white shadow-[-24px_0_80px_rgba(0,0,0,0.7)] outline-none min-[480px]:w-[400px] min-[480px]:max-w-[100vw]">
+                    <header class="flex shrink-0 items-center justify-between border-b border-white/15 px-5 py-4">
                         <h2 id="reg-details-title" class="text-lg font-medium text-white/90">Regularization Details</h2>
                         <button type="button" aria-label="Close details"
                             class="rounded p-1 text-white/50 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
@@ -37,7 +37,7 @@
                         </div>
                     </div>
 
-                    <footer class="shrink-0 border-t border-[#2A3B50] px-5 py-4">
+                    <footer class="shrink-0 border-t border-white/15 px-5 py-4">
                         <UiButton color="#ffffff" size="sm" rounded="md" text="Close" :fill-opacity="0"
                             :frost-opacity="0" :glow="0" :blur="0" :border-opacity="0.18" @click="close" />
                     </footer>

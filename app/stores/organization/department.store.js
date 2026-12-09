@@ -76,8 +76,8 @@ export const useDepartmentStore = defineStore('department', {
                     }
                 })
             } catch (error) {
-                console.error('[department-store] fetch department error:', err)
-                toast.error({ title: 'Error!', message: err.message, timeout: 1500 })
+                console.error('[department-store] fetch department error:', error)
+                toast.error({ title: 'Error!', message: error.message, timeout: 1500 })
             }
         },
         async deleteDepartment() {

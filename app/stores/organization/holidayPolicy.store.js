@@ -10,6 +10,7 @@ export const useHolidayPolicyStore = defineStore('holidayPolicy', {
         // form fields
         name: null,
         is_active: true,
+        max_restricted_per_year: 0,
 
         loading: false,
         error: null,
@@ -57,6 +58,7 @@ export const useHolidayPolicyStore = defineStore('holidayPolicy', {
                 const payload = {
                     organization_id: auth.organization,
                     name: this.name,
+                    max_restricted_per_year: Number(this.max_restricted_per_year) || 0,
                 }
 
                 const { data } = await $api.post('/holiday-policies', payload)
@@ -85,6 +87,7 @@ export const useHolidayPolicyStore = defineStore('holidayPolicy', {
                 const payload = {
                     name: this.name || undefined,
                     is_active: typeof this.is_active === 'boolean' ? this.is_active : undefined,
+                    max_restricted_per_year: Number(this.max_restricted_per_year) || 0,
                 }
 
                 const { data } = await $api.put(`/holiday-policies/${policyId}`, payload)
@@ -130,6 +133,7 @@ export const useHolidayPolicyStore = defineStore('holidayPolicy', {
         resetForm() {
             this.name = null
             this.is_active = true
+            this.max_restricted_per_year = 0
         },
     },
 })

@@ -1,5 +1,13 @@
 <template>
     <div class="p-2 h-[calc(100vh-4rem)] overflow-y-auto flex flex-col gap-2" data-testid="attendance-page">
+        <!-- Header -->
+        <div class="rounded-lg px-5 py-4 bg-white/10 border border-white/15 backdrop-blur-xl shadow-lg flex items-center justify-between shrink-0">
+            <div>
+                <h2 class="text-lg font-semibold uppercase text-white/90">Attendance</h2>
+                <p class="text-xs text-white/55">Track employee attendance, penalization, time tracking and biometric punches.</p>
+            </div>
+        </div>
+
         <!-- Persistent parent tabs (query-driven, one stable URL per tab) -->
         <div class="overflow-x-auto shrink-0" data-testid="attendance-tabs">
             <UiTabs v-model="activeTab" :tabs="tabs" color="#4aff7a" />
@@ -22,6 +30,7 @@
 
         <!-- Biometric: device registration + manual biometric punches -->
         <AttendanceBiometricTab v-else-if="activeTab === 5" />
+
     </div>
 </template>
 

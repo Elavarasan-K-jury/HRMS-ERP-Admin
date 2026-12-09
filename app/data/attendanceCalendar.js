@@ -197,47 +197,52 @@ export function isFlexibleShift(shift) {
 }
 
 /**
- * Mandatory holiday for a date.
- * leaveOptional === false (or missing falsy) → mandatory → show.
- * leaveOptional === true → optional/restricted → ignore (return null).
+ * Holiday for a date, including restricted (optional) holidays.
+ * leaveOptional === true / type RESTRICTED|OPTIONAL → restricted.
  * Match strictly on YYYY-MM-DD date keys.
  */
-export function matchMandatoryHoliday(dateKey, holidays) {
+export function matchHoliday(dateKey, holidays) {
     if (!dateKey || !Array.isArray(holidays) || !holidays.length) return null
     for (const h of holidays) {
-        if (h?.leaveOptional === true || h?.leave_optional === true) continue
         const hk = dayOnlyKey(h?.date || h?.dateKey)
-        if (hk && hk === dateKey) {
-            return {
-                name: h.name || 'Holiday',
-                dateKey: hk,
-                leaveOptional: false,
-            }
+        if (!hk || hk !== dateKey) continue
+        const restricted = h?.leaveOptional === true || h?.leave_optional === true ||
+            String(h?.type || '').toUpperCase() === 'RESTRICTED' ||
+            String(h?.type || '').toUpperCase() === 'OPTIONAL'
+        return {
+            name: h.name || 'Holiday',
+            dateKey: hk,
+            leaveOptional: restricted,
+            restricted,
         }
     }
     return null
 }
 
-/** Build dateKey → mandatory holiday map for O(1) cell lookups. */
+/** Build dateKey → holiday map for O(1) cell lookups (restricted included). */
 export function buildHolidayIndex(holidays) {
     const map = new Map()
     if (!Array.isArray(holidays)) return map
     for (const h of holidays) {
-        if (h?.leaveOptional === true || h?.leave_optional === true) continue
         const hk = dayOnlyKey(h?.date || h?.dateKey)
         if (!hk) continue
-        if (!map.has(hk)) map.set(hk, { name: h.name || 'Holiday', dateKey: hk })
+        const restricted = h?.leaveOptional === true || h?.leave_optional === true ||
+            String(h?.type || '').toUpperCase() === 'RESTRICTED' ||
+            String(h?.type || '').toUpperCase() === 'OPTIONAL'
+        if (!map.has(hk)) {
+            map.set(hk, { name: h.name || 'Holiday', dateKey: hk, leaveOptional: restricted, restricted })
+        }
     }
     return map
 }
 
 /**
  * Classify one in-month calendar date.
- * Priority: Mandatory Holiday > Full-Day W-OFF > Shift (working day).
- * Optional holidays are ignored (never returned).
+ * Priority: Holiday (incl. restricted) > Full-Day W-OFF > Shift (working day).
+ * Restricted holidays are shown with a RESTRICTED badge; others show the name.
  *
  * status: 'holiday' | 'weekoff' | 'shift' | 'nonworking' | 'unavailable'
- *  - holiday    → mandatory holiday badge
+ *  - holiday    → holiday badge (mandatory name or RESTRICTED)
  *  - weekoff    → full-day W-OFF (or half-day badge when fullDay=false, still under weekoff)
  *  - shift      → working day with shift timing (or Flexible)
  *  - nonworking → inside assignment but applicable_days[weekday] === false
@@ -254,7 +259,7 @@ export function classifyCalendarDay({
     const flexible = isFlexibleShift(shift)
     const rangeLabel = shiftRangeLabel(shift)
 
-    // 1. Mandatory holiday wins over shift + week-off
+    // 1. Holiday (mandatory or restricted) wins over shift + week-off
     if (holiday) {
         return {
             status: 'holiday',
@@ -392,7 +397,7 @@ export function isNextNavDisabled(viewYear, viewMonth, availableHolidayYears = [
 export default {
     getMonthCells,
     matchWeekOff,
-    matchMandatoryHoliday,
+    matchHoliday,
     buildHolidayIndex,
     assignmentForDate,
     classifyCalendarDay,

@@ -2,7 +2,7 @@
 import { defineStore } from 'pinia'
 import { useAuthStore } from '../shared/auth.store'
 import { useUtilsStore } from '../shared/utils.store'
-import { assignmentForDate, isFlexibleShift } from '../../data/attendanceCalendar'
+import { assignmentForDate, isApplicableWeekday, isFlexibleShift, matchWeekOff } from '../../data/attendanceCalendar'
 import { loadAttendanceCalendarData } from '../../data/attendanceCalendarData'
 
 const pad2 = (n) => String(n).padStart(2, '0')
@@ -71,6 +71,25 @@ function shiftStartMsOnDate(shift, dateObj) {
     // If shift start is an epoch, align its time-of-day to the attendance date in local time
     const src = new Date(t)
     const d = new Date(dateObj); d.setHours(src.getHours(), src.getMinutes(), src.getSeconds(), 0); return d.getTime()
+}
+
+function shiftEndMsOnDate(shift, dateObj) {
+    if (!shift?.end_time || !dateObj) return null
+    const raw = String(shift.end_time)
+    const hm = raw.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/)
+    let endMs = null
+    if (hm) {
+        const d = new Date(dateObj); d.setHours(Number(hm[1]), Number(hm[2]), Number(hm[3] || 0), 0); endMs = d.getTime()
+    } else {
+        const t = new Date(raw).getTime()
+        if (Number.isNaN(t)) return null
+        const src = new Date(t)
+        const d = new Date(dateObj); d.setHours(src.getHours(), src.getMinutes(), src.getSeconds(), 0); endMs = d.getTime()
+    }
+    // Overnight shift (end earlier than start) rolls over to the next day.
+    const startMs = shiftStartMsOnDate(shift, dateObj)
+    if (startMs != null && endMs <= startMs) endMs += 86400000
+    return endMs
 }
 
 function formatClock(value) {
@@ -273,15 +292,35 @@ export const useEmployeeAttendanceStore = defineStore('employeeAttendance', {
                    backend drops from late_arrival_minutes. Module-cached, so
                    this reuses the Timings card loader — no extra API calls. */
                 let shiftAssignments = []
+                let calendarHolidays = []
+                let weekOffConfigs = []
                 try {
                     const calendar = await loadAttendanceCalendarData({
                         employeeId,
                         organizationId: authStore.organization || authStore.user?.organization_id || '',
                     })
                     shiftAssignments = calendar?.shiftAssignments ?? []
+                    calendarHolidays = calendar?.holidays ?? []
+                    weekOffConfigs = calendar?.weekOffs ?? []
                 } catch { /* lateness still works with 0 shift-start seconds */ }
 
-                const [attendanceResults, logsResult] = await Promise.all([
+                // dateKey → { name, restricted } for the employee's holiday policy.
+                // Restricted = optional holiday (leave_optional) or an explicit
+                // RESTRICTED/OPTIONAL type.
+                const holidaysByDate = new Map()
+                for (const h of calendarHolidays) {
+                    const hkey = dateKeyFrom(h?.dateKey || h?.date)
+                    if (!hkey) continue
+                    const restricted = h?.leaveOptional === true || h?.leave_optional === true ||
+                        String(h?.type || '').toUpperCase() === 'RESTRICTED' ||
+                        String(h?.type || '').toUpperCase() === 'OPTIONAL'
+                    const prev = holidaysByDate.get(hkey)
+                    if (!prev || (prev.restricted && !restricted)) {
+                        holidaysByDate.set(hkey, { name: h?.name || 'Holiday', restricted })
+                    }
+                }
+
+                const [attendanceResults, logsResult, partialRequests, onDutyRequests] = await Promise.all([
                     Promise.all(months.map((month) =>
                         $api.get('/attendance', { params: { employee_id: employeeId, month } })
                             .then((r) => r.data?.attendance ?? [])
@@ -290,7 +329,57 @@ export const useEmployeeAttendanceStore = defineStore('employeeAttendance', {
                     $api.get('/attendance/logs', { params: { employee_id: employeeId } })
                         .then((r) => r.data?.logs ?? [])
                         .catch(() => []),
+                    // Partial-day requests (late arrival / leave early) are
+                    // separate WorkdayRequests; they never rewrite attendance,
+                    // so the log must overlay their pending/approved state.
+                    $api.get('/attendance/on-duty', { params: { employee_id: employeeId, type: 'PARTIAL_DAY' } })
+                        .then((r) => r.data?.on_duty_requests ?? [])
+                        .catch(() => []),
+                    // On-Duty requests (WORKDAY type ON_DUTY). Approving one
+                    // writes the attendance mode back, but the log overlays the
+                    // request state so an admin-approved day always renders as
+                    // On Duty (and pending ones are visible immediately).
+                    $api.get('/attendance/on-duty', { params: { employee_id: employeeId, type: 'ON_DUTY' } })
+                        .then((r) => r.data?.on_duty_requests ?? [])
+                        .catch(() => []),
                 ])
+
+                // dateKey → latest partial-day request state (approved wins,
+                // then pending, so an approved day renders as Reg).
+                const partialByDate = new Map()
+                const partialRank = { APPROVED: 3, PENDING: 2, REJECTED: 1, CANCELLED: 1 }
+                for (const req of partialRequests) {
+                    const pkey = dateKeyFrom(req.start_date || req.date)
+                    if (!pkey) continue
+                    const pstatus = String(req.status || '').toUpperCase()
+                    const prev = partialByDate.get(pkey)
+                    if (!prev || (partialRank[pstatus] || 0) > (partialRank[prev.status] || 0)) {
+                        partialByDate.set(pkey, { status: pstatus, partialDayType: req.partial_day_type, minutes: req.partial_minutes })
+                    }
+                }
+
+                // dateKey → latest on-duty request state, spread across the
+                // request's date range so multi-day OD shows on every day.
+                const onDutyByDate = new Map()
+                const onDutyRank = { APPROVED: 3, PENDING: 2, REJECTED: 1, CANCELLED: 1 }
+                for (const req of onDutyRequests) {
+                    const startKey = dateKeyFrom(req.start_date || req.date)
+                    if (!startKey) continue
+                    const endKey = dateKeyFrom(req.end_date) || startKey
+                    const status = String(req.status || '').toUpperCase()
+                    const cursor = new Date(`${startKey}T00:00:00`)
+                    const last = new Date(`${endKey}T00:00:00`)
+                    let guard = 0
+                    while (cursor <= last && guard < 62) {
+                        guard += 1
+                        const okey = dateKeyFrom(cursor)
+                        const prev = onDutyByDate.get(okey)
+                        if (!prev || (onDutyRank[status] || 0) > (onDutyRank[prev.status] || 0)) {
+                            onDutyByDate.set(okey, { status })
+                        }
+                        cursor.setDate(cursor.getDate() + 1)
+                    }
+                }
 
                 const records = attendanceResults.flat()
                 const byDate = new Map()
@@ -316,10 +405,21 @@ export const useEmployeeAttendanceStore = defineStore('employeeAttendance', {
                     const rec = byDate.get(key)
                     const punches = logsByDate.get(key) ?? []
                     const status = String(rec?.status ?? '').toUpperCase()
+                    const onDutyReq = onDutyByDate.get(key) || null
+                    const onDutyStatus = String(onDutyReq?.status || '').toUpperCase()
+                    // Approved on-duty request (admin-approved OD) always
+                    // renders On Duty, even if the attendance write-back has
+                    // not landed yet. Pending OD shows its own state.
+                    const isOnDuty = String(rec?.mode ?? '').toUpperCase() === 'ON_DUTY' || onDutyStatus === 'APPROVED'
+                    const isOnDutyPending = !isOnDuty && onDutyStatus === 'PENDING'
                     const isFuture = key > todayKey
-                    const isHoliday = ['HOLIDAY', 'WEEKLY_OFF', 'WEEK_OFF'].includes(status)
+                    const holiday = holidaysByDate.get(key) || null
+                    const isHoliday = status === 'HOLIDAY' || Boolean(holiday)
+                    const isWeekOff = status === 'WEEKLY_OFF' || status === 'WEEK_OFF'
                     const isLeave = status === 'LEAVE'
                     const hasPunch = punches.some((p) => normalizeLogType(p.type) === 'CLOCK_IN')
+                    const shiftAssignment = assignmentForDate(d, shiftAssignments)
+                    const shift = shiftAssignment?.shift || null
 
                     const grossHours = Number(rec?.gross_hours ?? 0)
                     const effectiveHours = Number(rec?.effective_hours ?? 0)
@@ -328,19 +428,85 @@ export const useEmployeeAttendanceStore = defineStore('employeeAttendance', {
                         : Math.max(0, grossHours - effectiveHours)
                     const safeGrossHours = Math.max(grossHours, effectiveHours)
                     const lateMinutes = Number(rec?.late_arrival_minutes ?? 0)
+                    const regStatus = String(rec?.regularisation_status ?? '').toUpperCase()
+                    const partial = partialByDate.get(key) || null
+                    const partialStatus = String(partial?.status || '').toUpperCase()
+                    // Approved (attendance regularisation OR partial-day request)
+                    // → Reg badge, penalty suppressed. Pending → Reg Pending
+                    // badge, but keep the penalty/shortage visible.
+                    const isRegularised = status === 'REGULARISED' ||
+                        regStatus === 'APPROVED' || partialStatus === 'APPROVED'
+                    const isRegularisationPending = !isRegularised &&
+                        (regStatus === 'PENDING' || partialStatus === 'PENDING')
+                    // Cancelled/rejected request (regularisation, partial-day
+                    // or on-duty) → the day is no longer covered, so the
+                    // original penalty stands even when the day has punches.
+                    const isRequestCancelled = regStatus === 'CANCELLED' || partialStatus === 'CANCELLED' ||
+                        onDutyStatus === 'CANCELLED' || onDutyStatus === 'REJECTED'
+                    // A late/half/absent day (or a PRESENT day with recorded
+                    // late-arrival minutes) and no active request is a
+                    // shortage → keep the penalty badge.
+                    const isShortage = status === 'LATE' || status === 'HALF_DAY' || status === 'ABSENT' || lateMinutes > 0
+                    const hasCheckIn = Boolean(rec?.check_in) || punches.some((p) => normalizeLogType(p.type) === 'CLOCK_IN')
+                    const hasCheckOut = Boolean(rec?.check_out) || punches.some((p) => normalizeLogType(p.type) === 'CLOCK_OUT')
+                    const isToday = key === todayKey
+                    // Today is only flagged once the fixed shift has ended and
+                    // nothing was punched at all — an employee who simply has
+                    // not reached the office yet must never see a badge.
+                    const weekOffForDay = weekOffConfigs.length ? matchWeekOff(d, weekOffConfigs) : null
+                    const isWeekOffCalendar = Boolean(weekOffForDay && weekOffForDay.fullDay)
+                    const shiftEndMs = shift && !isFlexibleShift(shift) ? shiftEndMsOnDate(shift, d) : null
+                    const shiftApplicable = shift ? isApplicableWeekday(shift, d) : true
+                    const isShiftEnded = shiftEndMs != null && shiftApplicable && now.getTime() >= shiftEndMs
+                    // Required hours come from the assigned shift: gross = full
+                    // shift span, effective = span minus the configured break.
+                    const shiftStartMs = shift ? shiftStartMsOnDate(shift, d) : null
+                    const shiftGrossHours = Number(shift?.gross_hours) > 0
+                        ? Number(shift.gross_hours)
+                        : (shiftStartMs != null && shiftEndMs != null ? (shiftEndMs - shiftStartMs) / 3600000 : null)
+                    const shiftBreakHours = Number(shift?.break_minutes ?? 0) / 60
+                    const requiredEffectiveHours = shiftGrossHours != null ? Math.max(0, shiftGrossHours - shiftBreakHours) : null
+                    const hoursComplete = Boolean(rec) && shiftGrossHours != null &&
+                        safeGrossHours + 1 / 60 >= shiftGrossHours &&
+                        effectiveHours + 1 / 60 >= (requiredEffectiveHours ?? 0)
+                    // A working day whose fixed shift has already ended but has
+                    // no punches and no attendance record at all (e.g. a day
+                    // the backend has not generated an ABSENT row for) must be
+                    // treated as a missed day — for today (after shift end) and
+                    // for past days alike.
+                    const isUnpunchedWorkday = !isFuture && isShiftEnded &&
+                        !isHoliday && !isWeekOff && !isWeekOffCalendar && !isLeave &&
+                        !isOnDuty && !isOnDutyPending &&
+                        !isRegularised && !isRegularisationPending &&
+                        !hasCheckIn && !hasCheckOut
+
+                    // Penalty badge: an unpunched working day after shift end,
+                    // a shortage, an unpunched day with a record, a cancelled
+                    // request, or a backend-flagged penalty. Past days always
+                    // qualify; today only once the shift has ended unpunched.
+                    const isPenalty = isUnpunchedWorkday || (!isFuture && !isToday &&
+                        !isHoliday && !isWeekOff && !isLeave && !isOnDuty && !isOnDutyPending &&
+                        !isRegularised && !isRegularisationPending &&
+                        (isRequestCancelled || isShortage || Boolean(rec?.is_penalized) || (Boolean(rec) && !hasCheckIn && !hasCheckOut)))
 
                     let arrival = { kind: 'none', label: '—' }
-                    if (isHoliday) {
+                    if (isRegularised) {
+                        arrival = { kind: 'regularised', label: 'Reg' }
+                    } else if (isRegularisationPending) {
+                        arrival = { kind: 'reg_pending', label: 'Reg Pending' }
+                    } else if (status === 'HOLIDAY' || isWeekOff) {
                         arrival = { kind: 'week_off', label: status === 'HOLIDAY' ? 'HOLIDAY' : 'W-OFF' }
                     } else if (isLeave) {
                         arrival = { kind: 'leave', label: 'LEAVE' }
+                    } else if (isOnDuty) {
+                        arrival = { kind: 'onduty', label: 'ON DUTY' }
+                    } else if (isOnDutyPending) {
+                        arrival = { kind: 'onduty_pending', label: 'ON DUTY PENDING' }
                     } else if (isFuture) {
                         arrival = { kind: 'none', label: '—' }
                     } else if (lateMinutes > 0) {
                         const firstIn = punches.find((p) => normalizeLogType(p.type) === 'CLOCK_IN')
                         const actualInMs = firstIn ? new Date(firstIn.created_at).getTime() : parseStamp(rec?.check_in)
-                        const assignment = assignmentForDate(d, shiftAssignments)
-                        const shift = assignment?.shift
                         const startMs = shift && !isFlexibleShift(shift) ? shiftStartMsOnDate(shift, d) : null
                         let lateSeconds = lateMinutes * 60
                         if (actualInMs != null && startMs != null) {
@@ -350,9 +516,10 @@ export const useEmployeeAttendanceStore = defineStore('employeeAttendance', {
                         arrival = {
                             kind: 'late',
                             label: formatLateDuration(lateSeconds),
+                            completed: hoursComplete,
                         }
                     } else if (hasPunch) {
-                        arrival = { kind: 'ontime', label: 'On time' }
+                        arrival = { kind: 'ontime', label: 'On time', completed: hoursComplete }
                     } else if (status) {
                         arrival = { kind: 'none', label: status }
                     }
@@ -388,9 +555,24 @@ export const useEmployeeAttendanceStore = defineStore('employeeAttendance', {
                         dateKey: key,
                         attendanceId: rec?.id || '',
                         date: formatRowDate(d),
-                        isWeekOff: isHoliday,
+                        isHoliday,
+                        isWeekOff,
+                        isRestrictedHoliday: holiday?.restricted === true,
+                        holidayName: holiday?.name || (status === 'HOLIDAY' ? 'Holiday' : ''),
+                        isFullDayOff: status === 'HOLIDAY' || isWeekOff,
+                        fullDayLabel: status === 'HOLIDAY' || (isWeekOff && holiday)
+                            ? 'Full Day Holiday'
+                            : (isWeekOff ? 'Full Day Week Off' : ''),
                         isLeave,
+                        isOnDuty,
+                        isOnDutyPending,
                         isFuture,
+                        isRegularised,
+                        isRegularisationPending,
+                        isPenalty,
+                        isPenalized: Boolean(rec?.is_penalized),
+                        penaltyDays: Number(rec?.penalty_days ?? 0) || 0,
+                        penaltyReason: rec?.penalty_reason || (isRequestCancelled ? 'Request cancelled' : (isShortage ? (lateMinutes > 0 ? 'Late arrival' : 'Attendance shortage') : '')),
                         effective: rec ? formatHM(effectiveHours) : '—',
                         breakTaken: rec ? formatHM(breakHours) : '—',
                         gross: rec ? formatHM(safeGrossHours) : '—',

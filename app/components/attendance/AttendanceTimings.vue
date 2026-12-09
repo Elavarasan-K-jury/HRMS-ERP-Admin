@@ -1,6 +1,6 @@
 <template>
     <section
-        class="h-full rounded-lg bg-white/10 border border-white/20 backdrop-blur-2xl shadow-[0_18px_60px_rgba(0,0,0,0.85)] p-4 md:p-5 flex flex-col">
+        class="h-full rounded-lg bg-white/10 border border-white/15 backdrop-blur-xl shadow-lg p-4 md:p-5 flex flex-col">
         <header class="mb-4">
             <p class="text-[11px] uppercase tracking-[0.28em] text-white/40 font-semibold">
                 Timings

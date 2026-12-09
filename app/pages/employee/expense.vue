@@ -4,31 +4,27 @@
         <div class="max-w-full mx-auto space-y-4 pb-10">
 
             <!-- Header Section -->
-            <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
-                <div class="space-y-1">
-                    <p class="text-xs uppercase tracking-[0.3em] text-white/40 font-semibold">
-                        Financial Management
-                    </p>
-                    <h1
-                        class="text-3xl md:text-4xl font-bold bg-gradient-to-r from-white via-white to-white/40 bg-clip-text text-transparent">
+            <div class="rounded-lg px-5 py-4 bg-white/10 border border-white/15 backdrop-blur-xl shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h1 class="text-lg font-semibold uppercase text-white/90">
                         Expense Requests
                     </h1>
-                    <p class="text-sm text-white/60">
+                    <p class="text-xs text-white/55 mt-1">
                         Manage and track your business-related expenses and reimbursements.
                     </p>
                 </div>
 
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2">
                     <UiButton @click="fetchAllExpenses" color="#fff" text="Reload" prepend-icon="lucide:refresh-cw"
-                        variant="ghost" />
+                        size="sm" />
                     <UiButton @click="openExpenseModal()" color="#4aff7a" text="Request Expense"
-                        prepend-icon="lucide:plus-circle" size="lg" />
+                        prepend-icon="lucide:plus-circle" size="sm" />
                 </div>
             </div>
 
             <!-- Toolbar / Filters -->
             <div
-                class="flex flex-col md:flex-row items-center gap-4 bg-white/5 p-4 rounded-2xl border border-white/10 backdrop-blur-md">
+                class="flex flex-col md:flex-row items-center gap-4 bg-white/5 p-4 rounded-lg border border-white/10 backdrop-blur-md">
                 <div class="flex-1 w-full">
                     <FormInput color="#fff" v-model="fetchExpenseFilter.search" placeholder="Search by description..."
                         prepend-icon="lucide:search" @update:modelValue="debouncedFetch" />
@@ -146,7 +142,7 @@
 
             <!-- Pagination (if needed) -->
             <div v-if="expenses.length > 0 && total > expenses.length" class="flex justify-center pt-8">
-                <div class="flex items-center gap-4 bg-white/5 px-6 py-3 rounded-2xl border border-white/10">
+                <div class="flex items-center gap-4 bg-white/5 px-6 py-3 rounded-lg border border-white/10">
                     <span class="text-sm text-white/40">Showing {{ expenses.length }} of {{ total }} expenses</span>
                     <!-- Add pagination buttons here if required -->
                 </div>
@@ -193,7 +189,7 @@
             <div v-if="form.preview_url" class="space-y-2">
                 <label class="text-xs font-bold uppercase tracking-widest text-white/40">Receipt Preview</label>
                 <div
-                    class="relative group rounded-2xl overflow-hidden border border-white/10 bg-white/5 aspect-video flex items-center justify-center">
+                    class="relative group rounded-lg overflow-hidden border border-white/10 bg-white/5 aspect-video flex items-center justify-center">
                     <img v-if="form.preview_url" :src="form.preview_url" alt="Receipt Preview"
                         class="object-contain w-full h-full p-2" />
                     <div v-else class="flex flex-col items-center gap-2">
@@ -210,7 +206,7 @@
             <div v-else-if="form.receipt_url && isViewing" class="space-y-2">
                 <label class="text-xs font-bold uppercase tracking-widest text-white/40">Attached Receipt</label>
                 <div
-                    class="relative group rounded-2xl overflow-hidden border border-white/10 bg-white/5 aspect-video flex items-center justify-center">
+                    class="relative group rounded-lg overflow-hidden border border-white/10 bg-white/5 aspect-video flex items-center justify-center">
                     <img v-if="isImage(form.receipt_url)" :src="form.receipt_url" alt="Receipt"
                         class="object-contain w-full h-full" />
                     <div v-else class="flex flex-col items-center gap-2">

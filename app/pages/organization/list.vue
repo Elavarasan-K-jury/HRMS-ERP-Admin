@@ -383,6 +383,25 @@ const refresh = () => organizationStore.refresh()
 
 const fetchOrganizations = () => organizationStore.fetchOrganizations()
 
+// ─── Search suggestions ──────────────────────
+const router = useRouter()
+const results = computed(() =>
+    (organizations.value || []).map(o => ({
+        label: o.name,
+        value: o.id,
+        icon: 'ion:business-outline',
+        desc: o.domain || o.email || ''
+    }))
+)
+
+// `search` watcher already debounces and refetches; handler kept for UiSearch contract.
+function fetchResults() { }
+
+function goTo(org) {
+    const id = typeof org === 'string' ? org : (org?.value ?? org?.id)
+    if (id) router.push(`/organization/${id}/dashboard`)
+}
+
 // ─── Lifecycle ───────────────────────────────
 onMounted(async () => {
     await organizationStore.fetchOrganizations()

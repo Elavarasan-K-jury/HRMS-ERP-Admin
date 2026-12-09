@@ -1,12 +1,9 @@
 <template>
-    <div class="flex flex-col gap-3 flex-1 min-h-0 mt-3" data-testid="biometric-root">
-        <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-3">
-            <div>
-                <h1 class="text-2xl md:text-3xl font-bold" data-testid="biometric-title">Biometric Attendance</h1>
-                <p class="text-sm text-white/50 mt-1">
-                    Register punch devices and record biometric check-in / check-out from the console.
-                </p>
-            </div>
+    <div class="flex flex-col gap-3 flex-1 min-h-0" data-testid="biometric-root">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <p class="text-xs text-white/50">
+                Register punch devices and record biometric check-in / check-out from the console.
+            </p>
             <div class="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 max-w-md">
                 <p class="text-xs text-emerald-100/80 leading-relaxed">
                     Device punches require an <span class="font-semibold">ACTIVE</span> Time Tracking Policy with the
@@ -18,7 +15,7 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 items-start">
             <!-- Devices -->
-            <section class="rounded-xl border border-white/10 bg-white/5" data-testid="biometric-devices">
+            <section class="rounded-lg border border-white/10 bg-white/5" data-testid="biometric-devices">
                 <div class="px-4 py-3 border-b border-white/10">
                     <h2 class="text-base font-semibold">Registered Devices</h2>
                     <p class="text-xs text-white/50 mt-0.5">Devices authenticate with a per-device API key.</p>
@@ -106,7 +103,7 @@ x-device-key: &lt;api_key&gt;
             </section>
 
             <!-- Manual punch console -->
-            <section class="rounded-xl border border-white/10 bg-white/5" data-testid="biometric-manual">
+            <section class="rounded-lg border border-white/10 bg-white/5" data-testid="biometric-manual">
                 <div class="px-4 py-3 border-b border-white/10">
                     <h2 class="text-base font-semibold">Manual Biometric Punch</h2>
                     <p class="text-xs text-white/50 mt-0.5">Record a device-source punch without physical hardware.</p>

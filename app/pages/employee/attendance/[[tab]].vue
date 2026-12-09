@@ -1,20 +1,20 @@
 <template>
-    <div class="text-white">
-        <div class="max-w-full grid grid-cols-1 mx-auto p-2 space-y-2">
+    <div class="attendance-page text-white" :style="pageStyle">
+        <div class="max-w-full mx-auto px-6 py-5 space-y-6">
 
             <!-- Header -->
-            <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                <div class="w-full md:w-1/2">
-                    <p class="text-xs uppercase tracking-[0.3em] text-white/40 font-semibold">
-                        HRMS
-                    </p>
-                    <h1 class="text-2xl md:text-3xl font-semibold">
-                        Attendance
-                    </h1>
-                    <p class="text-xs text-white/60 mt-1">
-                        View all check-ins, check-outs, work durations and audit logs.
-                    </p>
+            <div class="flex items-center justify-between gap-4 rounded-lg px-5 py-4 bg-white/10 border border-white/15 backdrop-blur-xl shadow-lg">
+                <div>
+                    <h1 class="text-lg font-semibold uppercase text-white/90">Logs &amp; Requests</h1>
+                    <p class="text-xs text-white/55">Review your daily attendance, requests and overtime.</p>
                 </div>
+                <label class="hour-format">
+                    <button type="button" role="switch" :aria-checked="use24Hour" class="hour-toggle"
+                        :class="{ on: use24Hour }" @click="toggle24Hour">
+                        <span class="hour-knob" />
+                    </button>
+                    <span>24 hour format</span>
+                </label>
             </div>
 
             <!-- Persistent parent: Timings + Actions (stay mounted across tabs) -->
@@ -44,9 +44,9 @@
                             data-testid="log-period-filters">
                             <button v-for="p in periodFilters" :key="p.id" type="button" data-testid="log-period"
                                 :data-period="p.id" @click="selectedPeriod = p.id"
-                                class="px-4 py-2 text-sm font-semibold uppercase tracking-wider rounded-xl border transition"
+                                class="px-4 py-2 text-sm font-semibold uppercase tracking-wider rounded-lg border transition"
                                 :class="selectedPeriod === p.id
-                                    ? 'text-white bg-white/10 border-[#4aff7a]'
+                                    ? 'text-[#4aff7a] bg-[#4aff7a]/10 border-[#4aff7a]/60'
                                     : 'text-white/55 bg-white/5 border-white/10 hover:text-white/85 hover:bg-white/10'">
                                 {{ p.label }}
                             </button>
@@ -54,7 +54,7 @@
                     </div>
 
                     <!-- Attendance List (dynamic: attendance records + raw punches) -->
-                    <div class="rounded-lg bg-white/10 border border-white/20 backdrop-blur-2xl shadow-[0_18px_60px_rgba(0,0,0,0.85)] overflow-hidden mt-2">
+                    <div class="rounded-lg bg-white/10 border border-white/15 backdrop-blur-xl shadow-lg overflow-hidden mt-2">
                         <div v-if="logsError"
                             class="px-4 py-2.5 text-sm text-rose-300 bg-rose-500/10 border-b border-rose-400/20"
                             data-testid="attendance-logs-error">
@@ -81,28 +81,88 @@
                                         class="hover:bg-white/5 transition">
                                         <td class="px-4 py-3 whitespace-nowrap">
                                             <span class="text-sm text-white/90">{{ row.date }}</span>
-                                            <span v-if="row.isWeekOff"
-                                                class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-white/10 text-white/60 border border-white/10">
+                                            <span v-if="row.isRestrictedHoliday"
+                                                class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-rose-500/10 text-rose-200 border border-rose-400/50">
+                                                Restricted
+                                            </span>
+                                            <span v-if="row.isHoliday"
+                                                class="ml-2 inline-flex items-center max-w-[160px] truncate px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-200 border border-emerald-400/40"
+                                                :title="row.holidayName">
+                                                {{ row.holidayName }}
+                                            </span>
+                                            <span v-else-if="row.isWeekOff"
+                                                class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-fuchsia-500/10 text-fuchsia-100 border border-fuchsia-400/60">
                                                 W-OFF
                                             </span>
                                             <span v-else-if="row.isLeave"
                                                 class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-400/10 text-amber-300 border border-amber-400/20">
                                                 LEAVE
                                             </span>
-                                        </td>
-                                        <td class="px-4 py-3 text-sm text-white/85 font-medium">{{ row.effective }}</td>
-                                        <td class="px-4 py-3 text-sm text-white/70">{{ row.breakTaken }}</td>
-                                        <td class="px-4 py-3 text-sm text-white/85 font-medium">{{ row.gross }}</td>
-                                        <td class="px-4 py-3 text-sm">
-                                            <span v-if="row.arrival.kind === 'late'"
-                                                class="text-amber-400/90 font-medium">{{ row.arrival.label }}</span>
-                                            <span v-else-if="row.arrival.kind === 'ontime'"
-                                                class="inline-flex items-center gap-1 text-emerald-400/90 font-medium">
-                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                                                {{ row.arrival.label }}
+                                            <span v-if="row.isRegularised"
+                                                class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-sky-500/10 text-sky-200 border border-sky-400/40">
+                                                Reg
                                             </span>
-                                            <span v-else class="text-white/45">{{ row.arrival.label }}</span>
+                                            <span v-else-if="row.isRegularisationPending"
+                                                class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-400/10 text-amber-300 border border-amber-400/25">
+                                                Reg Pending
+                                            </span>
+                                            <span v-else-if="row.isOnDuty"
+                                                class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-indigo-500/10 text-indigo-200 border border-indigo-400/40">
+                                                On Duty
+                                            </span>
+                                            <span v-else-if="row.isOnDutyPending"
+                                                class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-indigo-400/10 text-indigo-300 border border-indigo-400/25">
+                                                On Duty Pending
+                                            </span>
+                                            <span v-else-if="row.isPenalty"
+                                                class="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-rose-500/10 text-rose-200 border border-rose-400/50"
+                                                :title="row.penaltyReason || 'Penalty'">
+                                                Penalty
+                                            </span>
                                         </td>
+                                        <td v-if="row.isFullDayOff" colspan="4"
+                                            class="px-4 py-3 text-sm font-semibold text-white/60 text-center">
+                                            {{ row.fullDayLabel }}
+                                        </td>
+                                        <template v-else>
+                                            <td class="px-4 py-3 text-sm text-white/85 font-medium">{{ row.effective }}</td>
+                                            <td class="px-4 py-3 text-sm text-white/70">{{ row.breakTaken }}</td>
+                                            <td class="px-4 py-3 text-sm text-white/85 font-medium">{{ row.gross }}</td>
+                                            <td class="px-4 py-3 text-sm">
+                                                <span v-if="row.arrival.kind === 'regularised'"
+                                                    class="inline-flex items-center gap-1 text-sky-300 font-medium">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-sky-400" />
+                                                    {{ row.arrival.label }}
+                                                </span>
+                                                <span v-else-if="row.arrival.kind === 'reg_pending'"
+                                                    class="text-amber-300/90 font-medium">{{ row.arrival.label }}</span>
+                                                <span v-else-if="row.arrival.kind === 'late'"
+                                                    class="inline-flex items-center gap-1 font-medium"
+                                                    :class="row.arrival.completed ? 'text-emerald-400/90' : 'text-amber-400/90'">
+                                                    <Icon v-if="row.arrival.completed" name="lucide:check"
+                                                        class="w-3.5 h-3.5" />
+                                                    {{ row.arrival.label }}
+                                                </span>
+                                                <span v-else-if="row.arrival.kind === 'ontime'"
+                                                    class="inline-flex items-center gap-1 text-emerald-400/90 font-medium">
+                                                    <Icon v-if="row.arrival.completed" name="lucide:check"
+                                                        class="w-3.5 h-3.5" />
+                                                    <span v-else class="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                                                    {{ row.arrival.label }}
+                                                </span>
+                                                <span v-else-if="row.arrival.kind === 'onduty'"
+                                                    class="inline-flex items-center gap-1 text-indigo-300 font-medium">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-400" />
+                                                    {{ row.arrival.label }}
+                                                </span>
+                                                <span v-else-if="row.arrival.kind === 'onduty_pending'"
+                                                    class="inline-flex items-center gap-1 text-indigo-300/80 font-medium">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-400/70" />
+                                                    {{ row.arrival.label }}
+                                                </span>
+                                                <span v-else class="text-white/45">{{ row.arrival.label }}</span>
+                                            </td>
+                                        </template>
                                         <td class="px-4 py-3 text-right relative">
                                             <button type="button" data-testid="row-actions" :data-row="row.id"
                                                 :aria-label="'Actions for ' + row.date"
@@ -111,7 +171,7 @@
                                                 <Icon name="lucide:more-horizontal" class="w-5 h-5" />
                                             </button>
                                             <div v-if="openMenuId === row.id"
-                                                class="absolute right-2 top-full z-30 mt-1 w-[320px] rounded-xl border border-white/15 bg-[#14161c] shadow-[0_16px_40px_rgba(0,0,0,0.55)] overflow-hidden text-left"
+                                                class="absolute right-2 top-full z-30 mt-1 w-[320px] rounded-lg border border-white/15 bg-[#14161c] shadow-[0_16px_40px_rgba(0,0,0,0.55)] overflow-hidden text-left"
                                                 data-testid="row-actions-menu" @click.stop>
                                                 <div class="px-4 pt-3 pb-2 border-b border-white/10">
                                                     <p class="text-[10px] uppercase tracking-[0.18em] text-white/40 font-semibold">
@@ -124,12 +184,26 @@
                                                         class="group flex w-full items-center gap-3 px-4 py-2.5 text-left transition hover:bg-white/[0.07] focus:outline-none focus-visible:bg-white/10"
                                                         @click="openRegularise(row)">
                                                         <span
-                                                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-brand-400/25 bg-brand-500/15 text-brand-300">
+                                                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-400/25 bg-emerald-500/15 text-emerald-300">
                                                             <Icon name="lucide:clipboard-list" class="h-4 w-4" />
                                                         </span>
                                                         <span class="flex-1">
                                                             <span class="block text-sm font-medium text-white/85 group-hover:text-white">Regularize</span>
                                                             <span class="block text-[11px] text-white/40">Adjust logs for this day</span>
+                                                        </span>
+                                                        <Icon name="lucide:chevron-right"
+                                                            class="h-4 w-4 text-white/25 group-hover:text-white/60 transition" />
+                                                    </button>
+                                                    <button type="button" data-testid="action-partial-day"
+                                                        class="group flex w-full items-center gap-3 px-4 py-2.5 text-left transition hover:bg-white/[0.07] focus:outline-none focus-visible:bg-white/10"
+                                                        @click="openPartialDay(row)">
+                                                        <span
+                                                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-400/25 bg-amber-500/15 text-amber-300">
+                                                            <Icon name="lucide:calendar-clock" class="h-4 w-4" />
+                                                        </span>
+                                                        <span class="flex-1">
+                                                            <span class="block text-sm font-medium text-white/85 group-hover:text-white">Apply Partial Day</span>
+                                                            <span class="block text-[11px] text-white/40">Late arrival or leave early</span>
                                                         </span>
                                                         <Icon name="lucide:chevron-right"
                                                             class="h-4 w-4 text-white/25 group-hover:text-white/60 transition" />
@@ -186,49 +260,81 @@
                     <AttendanceCalendar />
                 </div>
 
-                <div v-else-if="activeTab === 'requests'"
-                    class="rounded-lg bg-white/10 border border-white/20 backdrop-blur-2xl shadow-[0_18px_60px_rgba(0,0,0,0.85)] overflow-hidden mt-4">
-                    <div class="flex items-center justify-between px-4 py-3 border-b border-white/10">
-                        <p class="text-sm font-semibold uppercase tracking-[0.18em] text-white/70">Attendance Requests</p>
-                        <button type="button" @click="loadRequests"
-                            class="rounded-lg p-1.5 text-white/50 transition hover:bg-white/10 hover:text-white"
-                            aria-label="Refresh requests" data-testid="requests-refresh">
-                            <Icon name="lucide:refresh-cw" class="h-4 w-4" />
-                        </button>
-                    </div>
-                    <div v-if="requestsLoading" class="px-4 py-8 space-y-3 animate-pulse" data-testid="requests-loading">
-                        <div v-for="i in 4" :key="i" class="h-4 w-full rounded bg-white/10" />
-                    </div>
-                    <div v-else-if="requestsError" class="px-4 py-3 text-xs text-rose-300">{{ requestsError }}</div>
-                    <div v-else-if="!requestsList.length" class="px-4 py-10 text-center text-sm text-white/55">
-                        No attendance requests yet.
-                    </div>
-                    <div v-else class="divide-y divide-white/5" data-testid="requests-list">
-                        <div v-for="request in requestsList" :key="request.id" class="px-4 py-3 flex flex-wrap items-center gap-3">
-                            <span class="w-9 h-9 shrink-0 rounded-lg flex items-center justify-center border"
-                                :class="requestStatusClass(request.status)">
-                                <Icon :name="requestStatusIcon(request.status)" class="h-4 w-4" />
-                            </span>
-                            <div class="min-w-0 flex-1">
-                                <p class="text-sm text-white/85 font-medium">{{ request.dateLabel }}</p>
-                                <p class="text-[11px] text-white/45 truncate">
-                                    {{ request.typeLabel }} · {{ request.timeLabel }}
-                                </p>
-                                <p v-if="request.note" class="text-[11px] text-white/40 truncate">“{{ request.note }}”</p>
-                            </div>
-                            <span class="text-[10px] font-bold uppercase tracking-wider rounded px-2 py-1 border"
-                                :class="requestStatusClass(request.status)">
-                                {{ request.status }}
-                            </span>
-                        </div>
-                    </div>
-                </div>
+                <template v-else-if="activeTab === 'requests'">
+                    <div class="space-y-6">
+                        <div v-if="requestsError" class="requests-error">{{ requestsError }}</div>
 
-                <div v-if="activeTab === 'overtime'" class="rounded-lg bg-white/10 border border-white/20 backdrop-blur-2xl shadow-[0_18px_60px_rgba(0,0,0,0.85)] mt-4 p-8 text-center">
-                    <Icon name="lucide:clock-3" class="w-8 h-8 text-white/40 mx-auto mb-2" />
-                    <p class="text-sm text-white/60">No overtime requests</p>
-                    <p class="text-xs text-white/40 mt-1">Overtime requests will appear here.</p>
-                </div>
+                        <RequestSection title="Work From Home / On Duty Requests"
+                            :date-range="rangeLabel(requestRanges.wfh)" :range-start="requestRanges.wfh.start"
+                            :range-end="requestRanges.wfh.end" :columns="requestColumns.wfh" :rows="requestRows.wfh"
+                            :loading="requestLoading.wfh" :use24-hour="use24Hour"
+                            empty-text="No Work From Home / On Duty Requests Available."
+                            @range-change="onRangeChange('wfh', $event)" @withdraw="cancelRequest"
+                            @open-log="openRequestLog" />
+
+                        <RequestSection title="Regularization Requests"
+                            :date-range="rangeLabel(requestRanges.regularization)"
+                            :range-start="requestRanges.regularization.start"
+                            :range-end="requestRanges.regularization.end" :columns="requestColumns.regularization"
+                            :rows="requestRows.regularization" :loading="requestLoading.regularization"
+                            :use24-hour="use24Hour" empty-text="No Regularization Requests Available."
+                            @range-change="onRangeChange('regularization', $event)" @withdraw="cancelRequest"
+                            @open-log="openRequestLog" />
+
+                        <RequestSection title="Partial Day Requests"
+                            :date-range="rangeLabel(requestRanges.partial)" :range-start="requestRanges.partial.start"
+                            :range-end="requestRanges.partial.end" :columns="requestColumns.partial"
+                            :rows="requestRows.partial" :loading="requestLoading.partial" :use24-hour="use24Hour"
+                            empty-text="No Partial Day Requests Available."
+                            @range-change="onRangeChange('partial', $event)" @withdraw="cancelRequest"
+                            @open-log="openRequestLog" />
+
+                        <RequestSection title="Shift Change Requests"
+                            :date-range="rangeLabel(requestRanges.shift)" :range-start="requestRanges.shift.start"
+                            :range-end="requestRanges.shift.end" :columns="requestColumns.shift"
+                            :rows="requestRows.shift" :loading="requestLoading.shift" :use24-hour="use24Hour"
+                            empty-text="No Shift Change Requests Available."
+                            @range-change="onRangeChange('shift', $event)" @withdraw="cancelRequest"
+                            @open-log="openRequestLog" />
+
+                        <RequestSection title="Weekly Off Requests"
+                            :date-range="rangeLabel(requestRanges.weekoff)" :range-start="requestRanges.weekoff.start"
+                            :range-end="requestRanges.weekoff.end" :columns="requestColumns.weekoff"
+                            :rows="requestRows.weekoff" :loading="requestLoading.weekoff" :use24-hour="use24Hour"
+                            empty-text="No Weekly Off Requests Available."
+                            @range-change="onRangeChange('weekoff', $event)" @withdraw="cancelRequest"
+                            @open-log="openRequestLog" />
+                    </div>
+                </template>
+
+                <template v-else-if="activeTab === 'overtime'">
+                    <div class="ot-section">
+                        <div class="ot-section-head">
+                            <div class="ot-title-wrap">
+                                <h2 class="ot-section-title">Overtime Requests</h2>
+                                <span class="ot-info" tabindex="0" role="img"
+                                    aria-label="Raise a request for working extra hours. Overtime is compensated only after approval.">
+                                    <Icon name="lucide:info" class="ot-info-icon" />
+                                    <span class="ot-tooltip">Raise a request for working extra hours. Overtime is
+                                        compensated only after approval.</span>
+                                </span>
+                            </div>
+                            <button type="button" class="ot-request-btn" @click="overtimeDrawerOpen = true">
+                                Request Overtime
+                            </button>
+                        </div>
+
+                        <div class="ot-card">
+                            <div v-if="overtimeLoading" class="ot-loading" aria-hidden="true">
+                                <div v-for="i in 3" :key="i" class="ot-skeleton" />
+                            </div>
+                            <div v-else-if="!overtimeRows.length" class="ot-empty">No Overtime Requests Available.</div>
+                            <DataTable v-else :columns="overtimeColumns" :rows="overtimeRows" :use24-hour="use24Hour"
+                                @withdraw="withdrawOvertime" />
+                        </div>
+                        <p v-if="overtimeError" class="ot-page-error">{{ overtimeError }}</p>
+                    </div>
+                </template>
             </div>
 
             <!-- Regularisation / Partial day request -->
@@ -238,14 +344,16 @@
                 :period-label="regularisationPeriodLabel" :logs="regulariseLogs"
                 :require-note="regularisationReasonRequired" :submitting="regulariseSubmitting"
                 :error="regulariseError" :on-close="closeRegulariseModal" :on-submit="submitRegularisation" />
-            <PartialDayDrawer v-model="showPartialDayDrawer" :max-minutes="partialDayMaxMinutes" @submitted="onPartialDaySubmitted" />
+            <PartialDayDrawer v-model="showPartialDayDrawer" :initial-date="partialDayDate" :max-minutes="partialDayMaxMinutes" @submitted="onPartialDaySubmitted" />
+            <OvertimeRequestDrawer v-model="overtimeDrawerOpen" @submitted="onOvertimeSubmitted" />
+            <EmployeeAttendancePolicyModal v-model="showPolicyModal" />
 
         </div>
     </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getAttendancePeriodFilters } from '../../../data/attendanceLogMock'
 import { useEmployeeAttendanceStore as useClockAttendanceStore } from '../../../stores/organization/attendance.store'
@@ -260,8 +368,12 @@ import AttendanceTimings from '../../../components/attendance/AttendanceTimings.
 import AttendanceActions from '../../../components/attendance/AttendanceActions.vue'
 import AttendanceTabs from '../../../components/attendance/AttendanceTabs.vue'
 import AttendanceCalendar from '../../../components/attendance/AttendanceCalendar.vue'
+import RequestSection from '../../../components/attendance/RequestSection.vue'
+import DataTable from '../../../components/attendance/DataTable.vue'
 import RequestAttendanceRegularization from '../../../components/attendance/RequestAttendanceRegularization.vue'
 import PartialDayDrawer from '../../../components/attendance/PartialDayDrawer.vue'
+import OvertimeRequestDrawer from '../../../components/attendance/OvertimeRequestDrawer.vue'
+import EmployeeAttendancePolicyModal from '../../../components/attendance/EmployeeAttendancePolicyModal.vue'
 
 definePageMeta({
     layout: 'auth',
@@ -278,6 +390,37 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const clockStore = useClockAttendanceStore()
+
+const pageStyle = {
+    '--bg': 'rgba(255, 255, 255, 0.06)',
+    '--surface': 'rgba(255, 255, 255, 0.06)',
+    '--surface-2': 'rgba(255, 255, 255, 0.08)',
+    '--surface-hover': 'rgba(255, 255, 255, 0.12)',
+    '--border': 'rgba(255, 255, 255, 0.15)',
+    '--text': '#e3e8eb',
+    '--text-muted': 'rgba(255, 255, 255, 0.60)',
+    '--primary': '#4aff7a',
+    '--primary-strong': '#3ad967',
+    '--info-bg': 'rgba(74,255,122,0.10)',
+    '--toggle-track': 'rgba(255, 255, 255, 0.18)',
+    '--pagination-disabled': 'rgba(255, 255, 255, 0.30)',
+    minHeight: 'calc(100vh - 60px)',
+}
+
+const use24Hour = ref(true)
+if (import.meta.client) {
+    try {
+        const stored = localStorage.getItem('hrms.attendance.use24Hour')
+        if (stored === '0') use24Hour.value = false
+    } catch { /* ignore storage errors */ }
+}
+
+const toggle24Hour = () => {
+    use24Hour.value = !use24Hour.value
+    if (import.meta.client) {
+        try { localStorage.setItem('hrms.attendance.use24Hour', use24Hour.value ? '1' : '0') } catch { /* ignore */ }
+    }
+}
 
 const VALID_TABS = ['logs', 'calendar', 'requests', 'overtime']
 const pathToTab = (path) => {
@@ -358,6 +501,8 @@ const regulariseError = ref('')
 const regulariseTarget = ref(null)
 const regulariseLogs = ref([])
 const showPartialDayDrawer = ref(false)
+const showPolicyModal = ref(false)
+const partialDayDate = ref('')
 const partialDayMaxMinutes = computed(() => 540)
 
 /* Regularisation entitlement comes from the resolved TTP + own request count */
@@ -367,7 +512,7 @@ const regularisationRemaining = ref(0)
 const regularisationPeriodLabel = ref('This month')
 const regularisationReasonRequired = ref(false)
 const regularisationReasonOptions = ref([])
-const remoteFlags = ref({ workFromHome: false, onDuty: false })
+const remoteFlags = ref({ workFromHome: false })
 
 const MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
@@ -415,7 +560,6 @@ async function loadRegularisationBalance(targetDateKey = '') {
         }
         remoteFlags.value = {
             workFromHome: remote.workFromHome === true,
-            onDuty: remote.onDuty === true,
         }
 
         const { start, end, label } = periodForDate(frequency, targetDateKey)
@@ -459,9 +603,32 @@ async function loadRegularisationBalance(targetDateKey = '') {
 }
 
 /* ---- Submitted attendance requests (own) ---- */
-const requestsList = ref([])
-const requestsLoading = ref(false)
 const requestsError = ref('')
+const cancellingId = ref('')
+
+const REQUEST_TYPES = ['wfh', 'regularization', 'partial', 'shift', 'weekoff']
+
+const requestRows = reactive({
+    wfh: [],
+    regularization: [],
+    partial: [],
+    shift: [],
+    weekoff: [],
+})
+
+const requestLoading = reactive({
+    wfh: false,
+    regularization: false,
+    partial: false,
+    shift: false,
+    weekoff: false,
+})
+
+function localDateKey(date) {
+    const d = date instanceof Date ? date : new Date(date)
+    if (Number.isNaN(d.getTime())) return ''
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 
 function dateKeyLike(value) {
     const s = String(value || '')
@@ -469,69 +636,228 @@ function dateKeyLike(value) {
     if (m) return `${m[1]}-${m[2]}-${m[3]}`
     m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/)
     if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`
-    const d = new Date(s)
-    return Number.isNaN(d.getTime())
-        ? ''
-        : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    return localDateKey(s)
 }
 
-function requestDateLabel(value, fallback) {
-    const key = dateKeyLike(value) || fallback
-    if (!key) return '—'
+function shiftDate(base, days) {
+    const d = new Date(base.getFullYear(), base.getMonth(), base.getDate())
+    d.setDate(d.getDate() + days)
+    return d
+}
+
+function formatRangeDate(key) {
+    if (!key) return ''
     const d = new Date(`${key}T00:00:00`)
-    return Number.isNaN(d.getTime()) ? key : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+    return Number.isNaN(d.getTime())
+        ? key
+        : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-function requestTimeLabel(inTime, outTime) {
-    const fmt = (value) => {
-        if (!value) return '—'
-        const d = new Date(value)
-        if (Number.isNaN(d.getTime())) return '—'
-        return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: true }).toLowerCase()
-    }
-    return `${fmt(inTime)} → ${fmt(outTime)}`
+const requestRangeBase = new Date()
+const defaultRangeStart = localDateKey(shiftDate(requestRangeBase, -30))
+const defaultRangeEnd = localDateKey(shiftDate(requestRangeBase, 14))
+
+const requestRanges = reactive(
+    Object.fromEntries(REQUEST_TYPES.map((type) => [type, { start: defaultRangeStart, end: defaultRangeEnd }]))
+)
+
+function rangeLabel(range) {
+    if (!range?.start || !range?.end) return ''
+    return `${formatRangeDate(range.start)} - ${formatRangeDate(range.end)}`
 }
 
-function requestStatusClass(status) {
-    const value = String(status || '').toUpperCase()
-    if (value === 'APPROVED') return 'text-emerald-300 border-emerald-400/25 bg-emerald-500/10'
-    if (value === 'REJECTED') return 'text-rose-300 border-rose-400/25 bg-rose-500/10'
-    return 'text-amber-300 border-amber-400/25 bg-amber-500/10'
+const requestColumns = {
+    wfh: [
+        { key: 'date', label: 'DATE', type: 'date', minWidth: '120px' },
+        { key: 'requestType', label: 'TYPE', minWidth: '80px' },
+        { key: 'note', label: 'NOTE', type: 'muted', minWidth: '200px' },
+        { key: 'status', label: 'STATUS', type: 'status', minWidth: '120px' },
+        { key: 'lastActionBy', label: 'LAST ACTION BY', type: 'last-action', minWidth: '170px' },
+        { key: 'nextApprover', label: 'NEXT APPROVER', minWidth: '150px' },
+        { key: 'actions', label: 'ACTIONS', type: 'actions', minWidth: '110px' },
+    ],
+    regularization: [
+        { key: 'date', label: 'DATE', type: 'date-sync', minWidth: '150px' },
+        { key: 'requestedIn', label: 'REQUESTED IN', type: 'time', minWidth: '130px' },
+        { key: 'requestedOut', label: 'REQUESTED OUT', type: 'time', minWidth: '140px' },
+        { key: 'note', label: 'NOTE', type: 'muted', minWidth: '200px' },
+        { key: 'reason', label: 'REASON', type: 'muted', minWidth: '170px' },
+        { key: 'status', label: 'STATUS', type: 'status', minWidth: '120px' },
+        { key: 'lastActionBy', label: 'LAST ACTION BY', type: 'last-action', minWidth: '170px' },
+        { key: 'nextApprover', label: 'NEXT APPROVER', minWidth: '150px' },
+        { key: 'log', label: 'LOG', type: 'log', minWidth: '190px' },
+        { key: 'actions', label: 'ACTIONS', type: 'actions', minWidth: '110px' },
+    ],
+    partial: [
+        { key: 'date', label: 'DATE', type: 'date', minWidth: '120px' },
+        { key: 'range', label: 'FROM - TO', type: 'time-range', minWidth: '190px' },
+        { key: 'note', label: 'NOTE', type: 'muted', minWidth: '200px' },
+        { key: 'status', label: 'STATUS', type: 'status', minWidth: '120px' },
+        { key: 'lastActionBy', label: 'LAST ACTION BY', type: 'last-action', minWidth: '170px' },
+        { key: 'nextApprover', label: 'NEXT APPROVER', minWidth: '150px' },
+        { key: 'actions', label: 'ACTIONS', type: 'actions', minWidth: '110px' },
+    ],
+    shift: [
+        { key: 'dates', label: 'DATE(S)', type: 'date-range', minWidth: '150px' },
+        { key: 'currentShift', label: 'CURRENT SHIFT', minWidth: '150px' },
+        { key: 'requestedShift', label: 'REQUESTED SHIFT', minWidth: '160px' },
+        { key: 'note', label: 'NOTE', type: 'muted', minWidth: '200px' },
+        { key: 'status', label: 'STATUS', type: 'status', minWidth: '120px' },
+        { key: 'lastActionBy', label: 'LAST ACTION BY', type: 'last-action', minWidth: '170px' },
+        { key: 'nextApprover', label: 'NEXT APPROVER', minWidth: '150px' },
+        { key: 'actions', label: 'ACTIONS', type: 'actions', minWidth: '110px' },
+    ],
+    weekoff: [
+        { key: 'offDates', label: 'OFF DATE(S)', type: 'date-range', minWidth: '160px' },
+        { key: 'swapDates', label: 'SWAP WORKING DATE(S)', type: 'date-range', minWidth: '190px' },
+        { key: 'note', label: 'NOTE', type: 'muted', minWidth: '200px' },
+        { key: 'status', label: 'STATUS', type: 'status', minWidth: '120px' },
+        { key: 'lastActionBy', label: 'LAST ACTION BY', type: 'last-action', minWidth: '170px' },
+        { key: 'nextApprover', label: 'NEXT APPROVER', minWidth: '150px' },
+        { key: 'actions', label: 'ACTIONS', type: 'actions', minWidth: '110px' },
+    ],
 }
 
-function requestStatusIcon(status) {
-    const value = String(status || '').toUpperCase()
-    if (value === 'APPROVED') return 'lucide:check-circle-2'
-    if (value === 'REJECTED') return 'lucide:x-circle'
-    return 'lucide:clock-3'
-}
-
-async function loadRequests() {
-    const employeeId = auth.employee || auth.user?.id || ''
-    if (!employeeId) return
-    requestsLoading.value = true
+async function fetchRequests(type) {
+    const { $api } = useNuxtApp()
+    requestLoading[type] = true
     requestsError.value = ''
     try {
-        const { $api } = useNuxtApp()
-        const regRes = await $api.get('/attendance/regularise', { params: { employee_id: employeeId } }).catch(() => ({ data: {} }))
-        const regs = (regRes.data?.regularisations || []).map((item) => ({
-            ...item,
-            kind: 'REGULARISATION',
-            dateLabel: requestDateLabel(item.date),
-            typeLabel: item.type === 'EXEMPT_PENALTY' ? 'Exempt penalty' : 'Adjust logs',
-            timeLabel: item.type === 'EXEMPT_PENALTY' ? 'Penalty exemption' : requestTimeLabel(item.requested_in_time, item.requested_out_time),
-        }))
-        requestsList.value = regs.sort((a, b) => new Date(b.created_at || b.date) - new Date(a.created_at || a.date))
+        const range = requestRanges[type]
+        const { data } = await $api.get('/attendance/requests', {
+            params: { type, from: range.start, to: range.end },
+        })
+        requestRows[type] = Array.isArray(data?.items) ? data.items : []
     } catch (err) {
-        requestsError.value = err?.response?.data?.error || err?.message || 'Failed to load requests'
+        requestRows[type] = []
+        requestsError.value = err?.response?.data?.error || err?.message || 'Failed to load attendance requests'
     } finally {
-        requestsLoading.value = false
+        requestLoading[type] = false
     }
+}
+
+function fetchAllRequests() {
+    return Promise.all(REQUEST_TYPES.map((type) => fetchRequests(type)))
+}
+
+function onRangeChange(type, range) {
+    requestRanges[type] = { start: range?.start || '', end: range?.end || '' }
+    fetchRequests(type)
+}
+
+async function cancelRequest(request) {
+    if (!request?.id || cancellingId.value) return
+    const kind = String(request.kind || '').toUpperCase()
+    const label = kind === 'PARTIAL_DAY' ? 'partial day' : kind === 'ON_DUTY' ? 'on-duty' : 'regularisation'
+    if (!window.confirm(`Withdraw this ${label} request?`)) return
+    cancellingId.value = request.id
+    const toast = useToast()
+    try {
+        const { $api } = useNuxtApp()
+        const cancelUrl = kind === 'REGULARISATION'
+            ? `/attendance/regularise/${request.id}/cancel`
+            : `/attendance/on-duty/${request.id}/cancel`
+        await $api.post(cancelUrl, { reason: 'Withdrawn by employee' })
+        toast.success({ title: 'Request withdrawn', message: `Your ${label} request was withdrawn.`, timeout: 2500 })
+        const type = kind === 'REGULARISATION' ? 'regularization' : kind === 'PARTIAL_DAY' ? 'partial' : 'wfh'
+        await fetchRequests(type)
+    } catch (err) {
+        const message = err?.response?.data?.error || err?.message || 'Could not withdraw request'
+        toast.error({ title: 'Withdraw failed', message, timeout: 3000 })
+    } finally {
+        cancellingId.value = ''
+    }
+}
+
+function openRequestLog(row) {
+    const d = new Date(row?.date)
+    if (!Number.isNaN(d.getTime())) {
+        selectedPeriod.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+    }
+    setTab('logs')
 }
 
 watch(activeTab, (tab) => {
-    if (tab === 'requests') loadRequests()
+    if (tab === 'requests') fetchAllRequests()
+    if (tab === 'overtime') fetchOvertime()
 })
+
+/* ---- Overtime requests (own) ---- */
+const overtimeDrawerOpen = ref(false)
+const overtimeRows = ref([])
+const overtimeLoading = ref(false)
+const overtimeError = ref('')
+
+const overtimeColumns = [
+    { key: 'dates', label: 'DATE(S)', type: 'date-range', minWidth: '160px' },
+    { key: 'hoursPerDay', label: 'OVERTIME HOURS', minWidth: '150px' },
+    { key: 'note', label: 'NOTE', type: 'muted', minWidth: '220px' },
+    { key: 'status', label: 'STATUS', type: 'status', minWidth: '120px' },
+    { key: 'lastActionBy', label: 'LAST ACTION BY', type: 'last-action', minWidth: '180px' },
+    { key: 'nextApprover', label: 'NEXT APPROVER', minWidth: '150px' },
+    { key: 'actions', label: 'ACTIONS', type: 'actions', minWidth: '110px' },
+]
+
+function formatOvertimeDay(value) {
+    if (!value) return ''
+    const d = new Date(value)
+    return Number.isNaN(d.getTime())
+        ? ''
+        : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+function mapOvertimeRow(item) {
+    const from = formatOvertimeDay(item.fromDate || item.fromDateValue)
+    const to = formatOvertimeDay(item.toDate || item.toDateValue)
+    return {
+        id: item.id,
+        kind: 'OVERTIME',
+        dates: from && to && from !== to ? `${from} - ${to}` : (from || to || '—'),
+        hoursPerDay: item.hoursPerDay || '—',
+        note: item.note || '',
+        status: item.status,
+        lastActionBy: item.lastActionBy || null,
+        nextApprover: item.nextApprover || '',
+    }
+}
+
+async function fetchOvertime() {
+    overtimeLoading.value = true
+    overtimeError.value = ''
+    try {
+        const { $api } = useNuxtApp()
+        const { data } = await $api.get('/attendance/overtime-requests')
+        overtimeRows.value = (Array.isArray(data?.items) ? data.items : []).map(mapOvertimeRow)
+    } catch (err) {
+        overtimeRows.value = []
+        overtimeError.value = err?.response?.data?.error || err?.message || 'Failed to load overtime requests'
+    } finally {
+        overtimeLoading.value = false
+    }
+}
+
+function onOvertimeSubmitted(row) {
+    if (row && row.id) {
+        overtimeRows.value = [mapOvertimeRow(row), ...overtimeRows.value]
+    } else {
+        fetchOvertime()
+    }
+}
+
+async function withdrawOvertime(row) {
+    if (!row?.id) return
+    if (!window.confirm('Withdraw this overtime request?')) return
+    const toast = useToast()
+    try {
+        const { $api } = useNuxtApp()
+        await $api.patch(`/attendance/overtime-requests/${row.id}/withdraw`, {})
+        toast.success({ title: 'Overtime request withdrawn', timeout: 2500 })
+        await fetchOvertime()
+    } catch (err) {
+        const message = err?.response?.data?.error || err?.message || 'Could not withdraw request'
+        toast.error({ title: 'Withdraw failed', message, timeout: 3000 })
+    }
+}
 
 const regulariseDateLabel = computed(() => {
     const key = regulariseTarget.value?.dateKey
@@ -590,21 +916,25 @@ const openRegularise = async (row, options = {}) => {
 const onQuickAction = (id) => {
     const toast = useToast()
     if (id === 'partial-day') {
+        partialDayDate.value = ''
         showPartialDayDrawer.value = true
         return
     }
     if (id === 'attendance-policy') {
-        const orgId = route.params.organization || useAuthStore().organization || ''
-        if (orgId) navigateTo(`/organization/${orgId}/organization/time-tracking`)
-        else toast.info({ title: 'Attendance Policy', message: 'Attendance policy is not available in this context.', timeout: 2500 })
+        showPolicyModal.value = true
         return
     }
-    const label = id === 'wfh' ? 'Work From Home' : id === 'on-duty' ? 'On Duty' : 'Action'
     toast.info({
-        title: label,
-        message: `${label} requests are not available in this portal yet.`,
+        title: 'Action',
+        message: 'This action is not available in this portal yet.',
         timeout: 2500,
     })
+}
+
+const openPartialDay = (row) => {
+    openMenuId.value = null
+    partialDayDate.value = row?.dateKey || ''
+    showPartialDayDrawer.value = true
 }
 
 const closeRegulariseModal = () => {
@@ -614,7 +944,7 @@ const closeRegulariseModal = () => {
 
 const onPartialDaySubmitted = async () => {
   showPartialDayDrawer.value = false
-  await loadRequests()
+  await fetchAllRequests()
   if (activeTab.value !== 'requests') setTab('requests')
 }
 
@@ -663,7 +993,7 @@ const submitRegularisation = async ({ logs, note }) => {
             timeout: 1500,
         })
         await loadRegularisationBalance(regulariseTarget.value?.dateKey || '')
-        await loadRequests()
+        await fetchAllRequests()
     } finally {
         regulariseSubmitting.value = false
     }
@@ -745,6 +1075,8 @@ async function loadTodayTimingShift() {
 onMounted(() => {
     loadTodayTimingShift()
     loadRegularisationBalance()
+    if (activeTab.value === 'requests') fetchAllRequests()
+    if (activeTab.value === 'overtime') fetchOvertime()
 })
 
 watch([timingEmployeeId, timingOrganizationId], ([emp], [prevEmp]) => {
@@ -768,6 +1100,206 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.attendance-page {
+    color: #e3e8eb;
+}
+
+.logs-heading {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 400;
+    line-height: 1.2;
+    color: var(--text, #e3e8eb);
+}
+
+.hour-format {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--text, #e3e8eb);
+    cursor: pointer;
+    user-select: none;
+}
+
+.hour-toggle {
+    position: relative;
+    width: 38px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: var(--toggle-track, #26476a);
+    cursor: pointer;
+    transition: background .15s ease;
+}
+
+.hour-knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform .15s ease;
+}
+
+.hour-toggle.on {
+    background: #4aff7a;
+}
+
+.hour-toggle.on .hour-knob {
+    transform: translateX(18px);
+    background: #0d151c;
+}
+
+.requests-error {
+    padding: 10px 12px;
+    border: 1px solid rgba(240, 123, 123, .35);
+    border-radius: 4px;
+    background: rgba(240, 123, 123, .1);
+    color: #f07b7b;
+    font-size: 13px;
+}
+
+.ot-section {
+    margin-top: 28px;
+    --surface: rgba(255, 255, 255, 0.06);
+    --surface-2: rgba(255, 255, 255, 0.08);
+    --border: rgba(255, 255, 255, 0.15);
+    --text: #e3e8eb;
+    --text-muted: rgba(255, 255, 255, 0.60);
+    --primary-text: #4aff7a;
+    --btn-primary: #4aff7a;
+    --warn: #ed8537;
+    --info-icon: rgba(255, 255, 255, 0.60);
+}
+
+.ot-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.ot-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.ot-section-title {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 400;
+    color: var(--text, #e3e8eb);
+    line-height: 1.2;
+}
+
+.ot-info {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    color: var(--info-icon, #94b0bd);
+    cursor: help;
+    outline: none;
+}
+
+.ot-info-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.ot-tooltip {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    z-index: 20;
+    width: 260px;
+    padding: 8px 10px;
+    border: 1px solid var(--border, #1d3650);
+    border-radius: 8px;
+    background: var(--surface, #0f1d2b);
+    color: var(--text, #e3e8eb);
+    font-size: 12px;
+    line-height: 1.4;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .12s ease;
+}
+
+.ot-info:hover .ot-tooltip,
+.ot-info:focus .ot-tooltip {
+    opacity: 1;
+    visibility: visible;
+}
+
+.ot-request-btn {
+    flex-shrink: 0;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--btn-primary, #4aff7a);
+    color: #0d151c;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter .15s ease;
+}
+
+.ot-request-btn:hover {
+    filter: brightness(1.05);
+}
+
+.ot-card {
+    margin-top: 36px;
+    padding: 16px;
+    border: 1px solid var(--border, #1d3650);
+    border-radius: 8px;
+    background: var(--surface, rgba(255, 255, 255, 0.06));
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+}
+
+.ot-empty {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--primary-text, #4aff7a);
+    border-radius: 8px;
+    color: var(--primary-text, #4aff7a);
+    font-size: 14px;
+}
+
+.ot-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ot-skeleton {
+    height: 56px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .08), rgba(255, 255, 255, .04));
+    background-size: 200% 100%;
+    animation: ot-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes ot-shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+}
+
+.ot-page-error {
+    margin-top: 12px;
+    color: #e5604d;
+    font-size: 13px;
+}
+
 .tab-content {
     animation: fade-in .2s ease;
 }

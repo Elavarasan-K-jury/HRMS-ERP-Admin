@@ -10,13 +10,25 @@
         @keydown.esc.prevent="requestClose"
       >
         <header class="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-white/5 rounded-t-2xl">
-          <h2 id="penalization-reason-title" class="text-lg font-semibold text-white/90">Penalization: What do you penalize for?</h2>
+          <h2 id="penalization-reason-title" class="text-lg font-semibold text-white/90">Create Penalization Policy</h2>
           <button type="button" class="text-white/70 hover:text-white transition-colors" aria-label="Close" @click="requestClose">
             <Icon name="lucide:x" class="w-5 h-5" />
           </button>
         </header>
 
         <section class="flex-1 min-h-0 overflow-y-auto px-5 py-5">
+          <div class="mb-5">
+            <label for="penalization-policy-name" class="block text-xs font-semibold text-white/70 mb-1.5 uppercase tracking-wide">Policy Name *</label>
+            <input
+              id="penalization-policy-name"
+              :value="policyName"
+              type="text"
+              placeholder="e.g. Attendance Penalty Policy"
+              class="w-full rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-emerald-400/60"
+              @input="$emit('update:policyName', $event.target.value)"
+            />
+          </div>
+          <div class="mb-2 text-xs text-white/55">Choose the reasons this new policy penalizes for (they are not existing policies):</div>
           <div role="group" aria-label="Reasons to penalize" class="flex flex-col gap-3">
             <PenalizationReasonOption
               v-for="reason in reasons"
@@ -33,7 +45,7 @@
 
         <footer class="flex justify-end gap-3 px-5 py-4 border-t border-white/10 bg-[rgba(20,20,30,0.6)] rounded-b-2xl">
           <button type="button" class="px-4 py-2 rounded-lg border border-white/20 bg-white/10 text-sm font-medium text-white/90 hover:bg-white/15 transition-colors" @click="requestClose">Cancel</button>
-          <button type="button" class="px-4 py-2 rounded-lg bg-[#5b4bb5] text-sm font-semibold text-white hover:brightness-110 transition disabled:opacity-40 disabled:cursor-not-allowed" :disabled="!selected.length || submitting" @click="onContinue">{{ submitting ? 'Creating...' : 'Continue' }}</button>
+          <button type="button" class="px-4 py-2 rounded-lg bg-[#4aff7a] text-sm font-semibold text-[#0d151c] hover:brightness-110 transition disabled:opacity-40 disabled:cursor-not-allowed" :disabled="!policyName.trim() || !selected.length || submitting" @click="onContinue">{{ submitting ? 'Creating...' : 'Continue' }}</button>
         </footer>
       </div>
     </div>
@@ -50,8 +62,9 @@ const props = defineProps({
   initialSelected: { type: Array, default: () => [] },
   disabledIds: { type: Array, default: () => [] },
   submitting: { type: Boolean, default: false },
+  policyName: { type: String, default: '' },
 })
-const emit = defineEmits(['update:modelValue', 'continue'])
+const emit = defineEmits(['update:modelValue', 'update:policyName', 'continue'])
 
 const reasons = PENALIZATION_REASONS
 const selected = ref([])
@@ -100,6 +113,7 @@ function requestClose() {
 function onBackdrop() { requestClose() }
 function onContinue() {
   if (props.submitting) return
+  if (!String(props.policyName || '').trim()) { error.value = 'Enter a policy name to continue.'; return }
   if (!selected.value.length) { error.value = 'Select at least one reason to continue.'; return }
   const ordered = reasons.map(r => r.id).filter(id => selected.value.includes(id))
   emit('continue', ordered)

@@ -1,30 +1,30 @@
 <template>
   <div class="flex flex-col gap-3" data-testid="penalization-allocation-root">
     <div>
-      <h2 class="text-xl md:text-2xl font-semibold text-white px-1">Penalization policy allocation</h2>
+      <p class="text-xs text-white/50">Assign penalization policies to employees across the organization.</p>
     </div>
 
     <!-- Filter + toolbar card -->
-    <div class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
+    <div class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl overflow-hidden">
       <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 border-b border-white/10">
         <div class="min-w-0 min-h-[49px] border-b md:border-b-0 md:border-r border-white/10 px-3 flex items-center">
           <FormSelect v-model="filters.businessUnit" :options="businessUnitOptions" placeholder="Business Unit" size="sm" color="#fff" :multiple="true" clearable />
         </div>
         <div class="min-w-0 min-h-[49px] border-b md:border-b-0 xl:border-r border-white/10 px-3 flex items-center relative" ref="deptFilterRef">
-          <button type="button" class="w-full h-9 px-3 rounded-2xl border border-white/15 bg-white/10 text-sm text-white/85 flex items-center justify-between" @click="deptOpen=!deptOpen">
+          <button type="button" class="w-full h-9 px-3 rounded-lg border border-white/15 bg-white/10 text-sm text-white/85 flex items-center justify-between" @click="deptOpen=!deptOpen">
             <span class="truncate">{{ selectedDepartmentCount ? `${selectedDepartmentCount} selected` : 'Department' }}</span>
             <Icon :name="deptOpen ? 'lucide:chevron-up' : 'lucide:chevron-down'" class="w-4 h-4 text-white/60" />
           </button>
           <div v-if="deptOpen" class="absolute left-0 top-full mt-1 w-[320px] max-h-[320px] overflow-y-auto rounded-lg border border-white/15 bg-[rgba(20,20,30,0.95)] backdrop-blur-xl shadow-xl z-40 p-2">
             <div v-for="dept in departmentTree" :key="dept.name" class="mb-1">
               <div class="flex items-center gap-2 px-2 py-2 rounded hover:bg-white/5">
-                <input type="checkbox" class="h-4 w-4 accent-[#5b4bb5]" :checked="isDeptSelected(dept.name, dept.subs)" @change="toggleDeptSelect(dept.name, dept.subs)" />
+                <input type="checkbox" class="h-4 w-4 accent-[#4aff7a]" :checked="isDeptSelected(dept.name, dept.subs)" @change="toggleDeptSelect(dept.name, dept.subs)" />
                 <button type="button" class="flex-1 text-left text-sm text-white/85" @click="dept.subs.length ? toggleDept(dept.name) : toggleDeptSelect(dept.name, [])">{{ dept.name }}</button>
                 <button v-if="dept.subs.length" type="button" class="text-white/55" @click="toggleDept(dept.name)"><Icon :name="expandedDepts.includes(dept.name) ? 'lucide:chevron-up' : 'lucide:chevron-down'" class="w-4 h-4" /></button>
               </div>
               <div v-if="dept.subs.length && expandedDepts.includes(dept.name)" class="pl-8 pr-2 pb-1 space-y-1">
                 <label v-for="sub in dept.subs" :key="dept.name+'-'+sub" class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/5 text-sm text-white/75 cursor-pointer">
-                  <input type="checkbox" class="h-4 w-4 accent-[#5b4bb5]" :checked="filters.department.includes(`${dept.name} / ${sub}`)" @change="toggleSubDept(dept.name, sub)" />
+                  <input type="checkbox" class="h-4 w-4 accent-[#4aff7a]" :checked="filters.department.includes(`${dept.name} / ${sub}`)" @change="toggleSubDept(dept.name, sub)" />
                   <span>{{ sub }}</span>
                 </label>
               </div>
@@ -49,7 +49,7 @@
           </button>
           <button type="button"
             class="h-[34px] px-4 rounded border text-sm transition-colors"
-            :class="selectedIds.length ? 'border-[#7bbcff]/60 text-[#9ecaff] hover:bg-white/5' : 'border-white/20 text-white/40 cursor-not-allowed'"
+            :class="selectedIds.length ? 'border-emerald-400/60 text-emerald-300 hover:bg-white/5' : 'border-white/20 text-white/40 cursor-not-allowed'"
             :disabled="!selectedIds.length"
             :aria-disabled="!selectedIds.length"
             @click="openBulkUpdate">
@@ -67,7 +67,7 @@
           <thead>
             <tr class="bg-white/5 text-[11px] uppercase tracking-wider text-white/70">
               <th class="px-4 py-2.5 text-left w-12 border-b border-white/10">
-                <input type="checkbox" class="h-4 w-4 accent-[#5b4bb5]" :checked="allOnPageSelected" :indeterminate.prop="someOnPageSelected" aria-label="Select all employees on this page" @change="toggleAllOnPage" />
+                <input type="checkbox" class="h-4 w-4 accent-[#4aff7a]" :checked="allOnPageSelected" :indeterminate.prop="someOnPageSelected" aria-label="Select all employees on this page" @change="toggleAllOnPage" />
               </th>
               <th v-for="col in columns" :key="col.key" class="px-4 py-2.5 text-left font-medium border-b border-white/10">{{ col.label }}</th>
             </tr>
@@ -75,11 +75,11 @@
           <tbody>
             <tr v-for="row in pagedRows" :key="row.employeeId" class="hover:bg-white/5 transition-colors">
               <td class="px-4 py-3 border-b border-white/10">
-                <input type="checkbox" class="h-4 w-4 accent-[#5b4bb5]" :checked="selectedIds.includes(row.employeeId)" :aria-label="`Select ${row.name}`" @change="toggleRow(row.employeeId)" />
+                <input type="checkbox" class="h-4 w-4 accent-[#4aff7a]" :checked="selectedIds.includes(row.employeeId)" :aria-label="`Select ${row.name}`" @change="toggleRow(row.employeeId)" />
               </td>
               <td class="px-4 py-3 border-b border-white/10 min-w-[220px]">
                 <button type="button" class="text-left max-w-full" @click="openEmployee(row)">
-                  <div class="text-[#9ecaff] truncate" :title="row.name">{{ row.name }}</div>
+                  <div class="text-emerald-300 truncate" :title="row.name">{{ row.name }}</div>
                   <div class="text-[13px] text-white/50 truncate" :title="row.designation">{{ row.designation || '—' }}</div>
                 </button>
               </td>
@@ -89,7 +89,7 @@
               <td class="px-4 py-3 border-b border-white/10 text-white/80"><div class="truncate max-w-[160px]" :title="row.businessUnit">{{ row.businessUnit || '—' }}</div></td>
               <td class="px-4 py-3 border-b border-white/10 text-white/80">{{ row.reportingManager || '—' }}</td>
               <td class="px-4 py-3 border-b border-white/10">
-                <button type="button" class="text-[#9ecaff] hover:underline truncate max-w-[170px] text-left" :title="row.policyName" @click="openPolicy(row)">{{ row.policyName || '—' }}</button>
+                <button type="button" class="text-emerald-300 hover:underline truncate max-w-[170px] text-left" :title="row.policyName" @click="openPolicy(row)">{{ row.policyName || '—' }}</button>
               </td>
               <td class="px-4 py-3 border-b border-white/10">
                 <button type="button" class="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10" :aria-label="`Change penalization policy for ${row.name}`" @click="openSingleUpdate(row)">
@@ -130,21 +130,21 @@
         </div>
         <div>
           <label class="block text-xs text-white/60 mb-1">Effective from</label>
-          <input v-model="updateForm.effectiveFrom" type="date" class="w-full h-10 rounded-2xl border border-white/15 bg-white/10 px-3 text-sm text-white [color-scheme:dark]" />
+          <input v-model="updateForm.effectiveFrom" type="date" class="w-full h-10 rounded-lg border border-white/15 bg-white/10 px-3 text-sm text-white [color-scheme:dark]" />
         </div>
         <div>
           <label class="block text-xs text-white/60 mb-1">Effective upto</label>
-          <input v-model="updateForm.effectiveUpto" type="date" :disabled="updateForm.noEndDate" class="w-full h-10 rounded-2xl border border-white/15 bg-white/10 px-3 text-sm text-white [color-scheme:dark] disabled:opacity-50" />
+          <input v-model="updateForm.effectiveUpto" type="date" :disabled="updateForm.noEndDate" class="w-full h-10 rounded-lg border border-white/15 bg-white/10 px-3 text-sm text-white [color-scheme:dark] disabled:opacity-50" />
         </div>
         <label class="flex items-center gap-2 text-sm text-white/75 cursor-pointer">
-          <input v-model="updateForm.noEndDate" type="checkbox" class="h-4 w-4 accent-[#5b4bb5]" @change="onNoEndDateChange" />
+          <input v-model="updateForm.noEndDate" type="checkbox" class="h-4 w-4 accent-[#4aff7a]" @change="onNoEndDateChange" />
           <span>No end date yet</span>
         </label>
         <p v-if="updateError" class="text-xs text-red-400">{{ updateError }}</p>
       </div>
       <template #footer>
         <UiButton color="#fff" text="Cancel" size="sm" @click="showUpdateModal=false" />
-        <UiButton color="#5b4bb5" text="Update" size="sm" :loading="updating" @click="submitUpdate" />
+        <UiButton color="#4aff7a" text="Update" size="sm" :loading="updating" @click="submitUpdate" />
       </template>
     </UiModal>
   </div>
@@ -198,13 +198,15 @@ const sortOptions = [
   { key:'location', label:'Location' }, { key:'reportingManager', label:'Reporting manager' }, { key:'policyName', label:'Policy' },
 ]
 
-const policyOptions = computed(() => policyStore.policies.map(p => ({ value: p.id, label: p.name })))
+const policyOptions = computed(() => policyStore.policies
+  .filter((p) => !p.status || String(p.status).toUpperCase() === 'ACTIVE')
+  .map((p) => ({ value: p.id, label: p.name })))
 const policyFilterOptions = computed(() => policyOptions.value)
 
 const normalize = (e, i) => ({
   employeeId: e.employee_id || e.id || e._id || `emp-${i+1}`,
   name: e.employee_name || e.name || [e.first_name, e.last_name].filter(Boolean).join(' ').trim() || '—',
-  designation: e.designation || e.employee_designation?.name || e.job_title || '—',
+  designation: (typeof e.designation === 'string' ? e.designation : e.designation?.name) || e.employee_designation?.name || e.job_title || '—',
   employeeNumber: e.employee_number || e.employee_code || e.employeeNumber || '—',
   department: e.department || e.department_name || '—',
   location: e.location || e.location_name || '—',
@@ -234,7 +236,7 @@ async function loadAssignments() {
   rows.value = src.map((e, i) => ({
     employeeId: e.employee_id || e.employeeId || `emp-${i+1}`,
     name: e.employee_name || e.name || '—',
-    designation: e.designation || e.job_title || '—',
+    designation: (typeof e.designation === 'string' ? e.designation : e.designation?.name) || e.job_title || '—',
     employeeNumber: e.employee_number || e.employeeNumber || '—',
     department: e.department || '—',
     location: e.location || '—',

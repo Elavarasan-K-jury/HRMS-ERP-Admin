@@ -7,7 +7,7 @@
     <!-- Info banner -->
     <div class="flex items-start gap-3 rounded-xl border border-sky-400/25 bg-sky-500/10 px-4 py-3 text-sm text-sky-100/90" role="status" aria-live="polite">
       <Icon name="lucide:info" class="w-4 h-4 mt-0.5 shrink-0 text-sky-300" />
-      <p>Employees who are already regularised or have pending regularisation requests will not be shown.</p>
+      <p>All penalty statuses are shown by default. Use the filters or search to narrow the list.</p>
     </div>
 
     <div class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-visible">
@@ -64,6 +64,10 @@
           <div v-if="showDeptMenu" class="absolute left-2 top-full mt-1 z-40 w-80 rounded-lg border border-white/15 bg-[rgba(20,20,30,0.96)] backdrop-blur-xl p-2 shadow-xl" @click.stop>
             <input v-model="deptSearch" type="text" placeholder="Search department" class="w-full mb-2 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white placeholder:text-white/40 focus:outline-none" />
             <div class="max-h-64 overflow-y-auto">
+              <label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/5 text-sm cursor-pointer">
+                <input type="checkbox" class="h-4 w-4 accent-[#5b4bb5]" :checked="!filters.department.length" @change="filters.department = []" />
+                <span class="text-white/85">All Departments</span>
+              </label>
               <label v-for="opt in filteredDepartmentOptions" :key="opt.value" class="flex items-start gap-2 px-2 py-1.5 rounded hover:bg-white/5 text-sm cursor-pointer" :style="{ paddingLeft: `${8 + (opt.depth||0)*16}px` }">
                 <input type="checkbox" class="h-4 w-4 mt-0.5 accent-[#5b4bb5] shrink-0" :checked="filters.department.includes(opt.value)" @change="toggleFilterList('department', opt.value)" />
                 <span class="min-w-0">
@@ -83,6 +87,10 @@
           </button>
           <div v-if="showLocMenu" class="absolute left-2 top-full mt-1 z-40 w-64 rounded-lg border border-white/15 bg-[rgba(20,20,30,0.96)] backdrop-blur-xl p-2 shadow-xl">
             <div class="max-h-56 overflow-y-auto">
+              <label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/5 text-sm text-white/80 cursor-pointer">
+                <input type="checkbox" class="h-4 w-4 accent-[#5b4bb5]" :checked="!filters.location.length" @change="filters.location = []" />
+                <span class="truncate">All Locations</span>
+              </label>
               <label v-for="opt in locationOptions" :key="opt.value" class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/5 text-sm text-white/80 cursor-pointer">
                 <input type="checkbox" class="h-4 w-4 accent-[#5b4bb5]" :checked="filters.location.includes(opt.value)" @change="toggleFilterList('location', opt.value)" />
                 <span class="truncate">{{ opt.label }}</span>
@@ -142,9 +150,11 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-if="loading" v-for="i in 6" :key="'sk-'+i" class="animate-pulse">
-              <td v-for="j in 9" :key="j" class="px-3 py-3 border-b border-r last:border-r-0 border-white/10"><div class="h-4 rounded bg-white/10"></div></td>
-            </tr>
+            <template v-if="loading">
+              <tr v-for="i in 6" :key="'sk-'+i" class="animate-pulse">
+                <td v-for="j in 9" :key="j" class="px-3 py-3 border-b border-r last:border-r-0 border-white/10"><div class="h-4 rounded bg-white/10"></div></td>
+              </tr>
+            </template>
             <tr v-else-if="loadError">
               <td colspan="9" class="px-4 py-10 text-center border-b border-white/10">
                 <p class="text-white/75 mb-1">Could not load penalties</p>
@@ -158,7 +168,8 @@
                 <button type="button" class="text-sm text-[#9ecaff] hover:underline disabled:opacity-40" :disabled="isDefaultFilters" @click="clearFilters">Clear filters</button>
               </td>
             </tr>
-            <tr v-else v-for="row in rows" :key="row.id" class="hover:bg-white/5 transition-colors group">
+            <template v-else>
+            <tr v-for="row in rows" :key="row.id" class="hover:bg-white/5 transition-colors group">
               <td class="px-3 py-3 border-b border-r border-white/10 align-middle">
                 <div class="flex items-center gap-2">
                   <input type="checkbox" class="h-4 w-4 accent-[#5b4bb5] disabled:opacity-40 disabled:cursor-not-allowed" :checked="selectedIds.includes(row.id)" :disabled="!isActionable(row)" :aria-label="`Select penalty for ${row.employeeName} on ${formatDate(row.incidentDate)}`" :title="!isActionable(row) ? (row.status==='Regularised' ? 'Already regularised' : 'Already cancelled') : ''" @change="toggleRow(row)" />
@@ -190,6 +201,7 @@
                 </div>
               </td>
             </tr>
+            </template>
           </tbody>
         </table>
       </div>
@@ -241,20 +253,20 @@
     </UiModal>
 
     <!-- Details panel -->
-    <UiSidebarModal v-model="detailsOpen" title="Penalty Details" width="560px">
+    <UiSidebarModal v-model="detailsOpen" title="Penalty Details" width="560px" :show-footer="false">
       <template #subtitle><span class="text-xs text-white/45">Incident and audit details</span></template>
       <div v-if="detailsRow" class="space-y-4 text-sm">
         <div class="grid grid-cols-2 gap-3">
-          <div><div class="text-[11px] uppercase tracking-wider text-white/45">Employee</div><div class="text-white/90">{{ detailsRow.employeeName }}</div><div class="text-xs text-white/50">{{ detailsRow.employeeId }} · {{ detailsRow.designation || '—' }}</div></div>
-          <div><div class="text-[11px] uppercase tracking-wider text-white/45">Status</div><span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border" :class="statusClass(detailsRow.status)">{{ detailsRow.status }}</span></div>
-          <div><div class="text-[11px] uppercase tracking-wider text-white/45">Incident Date</div><div class="text-white/85">{{ formatDate(detailsRow.incidentDate) }}</div></div>
-          <div><div class="text-[11px] uppercase tracking-wider text-white/45">Penalized On</div><div class="text-white/85">{{ formatDate(detailsRow.penalizedOn) }}</div></div>
-          <div><div class="text-[11px] uppercase tracking-wider text-white/45">Discrepancy</div><div class="text-white/85">{{ detailsRow.discrepancy }}</div></div>
-          <div><div class="text-[11px] uppercase tracking-wider text-white/45">Location / Dept</div><div class="text-white/85">{{ detailsRow.location || '—' }}</div><div class="text-xs text-white/50">{{ detailsRow.department || '—' }}</div></div>
+          <div><div class="text-[11px] uppercase tracking-wider text-white/45">Employee</div><div class="text-white/90">{{ detailsRow?.employeeName || '—' }}</div><div class="text-xs text-white/50">{{ detailsRow?.employeeId || '—' }} · {{ detailsRow?.designation || '—' }}</div></div>
+          <div><div class="text-[11px] uppercase tracking-wider text-white/45">Status</div><span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border" :class="statusClass(detailsRow?.status)">{{ detailsRow?.status || '—' }}</span></div>
+          <div><div class="text-[11px] uppercase tracking-wider text-white/45">Incident Date</div><div class="text-white/85">{{ formatDate(detailsRow?.incidentDate) }}</div></div>
+          <div><div class="text-[11px] uppercase tracking-wider text-white/45">Penalized On</div><div class="text-white/85">{{ formatDate(detailsRow?.penalizedOn) }}</div></div>
+          <div><div class="text-[11px] uppercase tracking-wider text-white/45">Discrepancy</div><div class="text-white/85">{{ detailsRow?.discrepancy || '—' }}</div></div>
+          <div><div class="text-[11px] uppercase tracking-wider text-white/45">Location / Dept</div><div class="text-white/85">{{ detailsRow?.location || '—' }}</div><div class="text-xs text-white/50">{{ detailsRow?.department || '—' }}</div></div>
         </div>
         <div class="rounded-lg border border-white/10 bg-white/5 p-3">
           <div class="text-[11px] uppercase tracking-wider text-white/45 mb-2">Policy / Audit</div>
-          <div class="text-white/70 text-xs leading-relaxed">Penalty rule, deduction, buffer period, and audit trail are shown here when provided by the backend. Current incident: {{ detailsRow.discrepancy }} on {{ formatDate(detailsRow.incidentDate) }}.</div>
+          <div class="text-white/70 text-xs leading-relaxed">Penalty rule, deduction, buffer period, and audit trail are shown here when provided by the backend. Current incident: {{ detailsRow?.discrepancy || '—' }} on {{ formatDate(detailsRow?.incidentDate) }}.</div>
         </div>
       </div>
     </UiSidebarModal>
@@ -277,19 +289,20 @@ const locationStore = useLocationStore()
 const toast = useToast()
 const { $api } = useNuxtApp()
 
-const DEFAULT_DATE_RANGE_PRESET = 'previous_month' // config: previous_month | this_month | last_7 | last_30
+const DEFAULT_DATE_RANGE_PRESET = 'this_month' // config: today | previous_month | this_month | last_7 | last_30
 const today = new Date()
 const prevMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1)
 const prevMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0)
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
 const defaultDateRange = () => {
   const now = new Date()
+  if (DEFAULT_DATE_RANGE_PRESET === 'today') return { from: iso(now), to: iso(now) }
   if (DEFAULT_DATE_RANGE_PRESET === 'this_month') return { from: iso(new Date(now.getFullYear(), now.getMonth(), 1)), to: iso(new Date(now.getFullYear(), now.getMonth()+1, 0)) }
   if (DEFAULT_DATE_RANGE_PRESET === 'last_7') { const f = new Date(now); f.setDate(f.getDate()-6); return { from: iso(f), to: iso(now) } }
   if (DEFAULT_DATE_RANGE_PRESET === 'last_30') { const f = new Date(now); f.setDate(f.getDate()-29); return { from: iso(f), to: iso(now) } }
   return { from: iso(new Date(now.getFullYear(), now.getMonth()-1, 1)), to: iso(new Date(now.getFullYear(), now.getMonth(), 0)) }
 }
-const defaultFilters = () => ({ ...defaultDateRange(), status: 'PENALISED', discrepancy: [], department: [], location: [], search: '' })
+const defaultFilters = () => ({ ...defaultDateRange(), status: 'ALL', discrepancy: [], department: [], location: [], search: '' })
 
 const filters = reactive(defaultFilters())
 const rows = ref([])
@@ -327,6 +340,7 @@ const actionError = ref('')
 const actionLoading = ref(false)
 
 const statusOptions = [
+  { label: 'All', value: 'ALL' },
   { label: 'Penalised', value: 'PENALISED' },
   { label: 'Regularised', value: 'REGULARISED' },
   { label: 'Cancelled', value: 'CANCELLED' },
@@ -336,7 +350,7 @@ const sortOptions = [
   { key:'incident_date', label:'Incident date' }, { key:'penalized_on', label:'Penalized on' }, { key:'employee_name', label:'Employee name' },
   { key:'employee_id', label:'Employee ID' }, { key:'department', label:'Department' }, { key:'location', label:'Location' },
 ]
-const datePresets = [{id:'this_month',label:'This month'},{id:'previous_month',label:'Last month'},{id:'last_7',label:'Last 7 days'},{id:'last_30',label:'Last 30 days'},{id:'custom',label:'Custom'}]
+const datePresets = [{id:'today',label:'Today'},{id:'this_month',label:'This month'},{id:'previous_month',label:'Last month'},{id:'last_7',label:'Last 7 days'},{id:'last_30',label:'Last 30 days'},{id:'custom',label:'Custom'}]
 
 const departmentOptions = computed(() => {
   const raw = (departmentStore.department_select || []).map(d => {
@@ -387,10 +401,10 @@ const isDefaultFilters = computed(() => {
   return filters.from===d.from && filters.to===d.to && filters.status===d.status && !filters.discrepancy.length && !filters.department.length && !filters.location.length && !filters.search
 })
 const dateRangeLabel = computed(() => `${formatDate(filters.from)} - ${formatDate(filters.to)}`)
-const statusLabel = computed(() => statusOptions.find(o=>o.value===filters.status)?.label || 'Penalised')
+const statusLabel = computed(() => statusOptions.find(o=>o.value===filters.status)?.label || 'All')
 const discrepancyLabel = computed(() => filters.discrepancy.length ? (filters.discrepancy.length===1 ? filters.discrepancy[0] : `Attendance Discrepancy (${filters.discrepancy.length})`) : 'Attendance Discrepancy')
-const departmentLabel = computed(() => filters.department.length ? `Department (${filters.department.length})` : 'Department')
-const locationLabel = computed(() => filters.location.length ? `Location (${filters.location.length})` : 'Location')
+const departmentLabel = computed(() => filters.department.length ? `Department (${filters.department.length})` : 'All Departments')
+const locationLabel = computed(() => filters.location.length ? `Location (${filters.location.length})` : 'All Locations')
 const filteredDepartmentOptions = computed(() => {
   const q = deptSearch.value.trim().toLowerCase()
   return departmentOptions.value.filter(o => !q || o.fullLabel.toLowerCase().includes(q) || o.label.toLowerCase().includes(q) || String(o.parentName||'').toLowerCase().includes(q))
@@ -416,6 +430,13 @@ function formatDate(v) {
   if (Number.isNaN(d.getTime())) return String(v)
   return d.toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' })
 }
+function daysBetween(from, to) {
+  if (!from || !to) return 0
+  const a = new Date(`${from}T00:00:00`)
+  const b = new Date(`${to}T00:00:00`)
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return 0
+  return Math.round(Math.abs(b.getTime() - a.getTime()) / 86400000)
+}
 function statusClass(s) {
   if (s==='Penalised') return 'bg-amber-500/15 text-amber-300 border-amber-400/25'
   if (s==='Regularised') return 'bg-emerald-500/15 text-emerald-300 border-emerald-400/25'
@@ -434,6 +455,7 @@ function clearFilters() { Object.assign(filters, defaultFilters()); activePreset
 function applyPreset(id) {
   activePreset.value = id
   const now = new Date()
+  if (id==='today') { filters.from = iso(now); filters.to = iso(now) }
   if (id==='this_month') { filters.from = iso(new Date(now.getFullYear(), now.getMonth(), 1)); filters.to = iso(new Date(now.getFullYear(), now.getMonth()+1, 0)) }
   if (id==='previous_month') { filters.from = iso(new Date(now.getFullYear(), now.getMonth()-1, 1)); filters.to = iso(new Date(now.getFullYear(), now.getMonth(), 0)) }
   if (id==='last_7') { const f = new Date(now); f.setDate(f.getDate()-6); filters.from = iso(f); filters.to = iso(now) }

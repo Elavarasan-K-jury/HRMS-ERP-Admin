@@ -83,7 +83,7 @@ async function hydrateShifts($api, assignments) {
 
 /**
  * Normalize holiday API rows → { dateKey, name, leaveOptional } for calendar matching.
- * leave_optional / leaveOptional === true → optional (excluded by matchMandatoryHoliday).
+ * leave_optional / leaveOptional === true → restricted (optional) holiday.
  */
 function normalizeHolidays(rawList) {
     if (!Array.isArray(rawList)) return []

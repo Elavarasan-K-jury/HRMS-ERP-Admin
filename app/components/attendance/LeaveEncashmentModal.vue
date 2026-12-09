@@ -261,7 +261,7 @@ async function submit() {
 
 <style scoped>
 .le-backdrop{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.6);backdrop-filter:blur(1px);display:flex;justify-content:center;align-items:flex-start;padding:24px 16px;overflow:auto;}
-.le-modal{--modal-bg:#101e2c;--field-bg:#0c1824;--border:#1e3550;--text:#e8eef6;--muted:#9fb0c3;--accent:#2d6bc9;--btn:#7bbcff;--btn-text:#0b1520;--error:#e5534b;width:800px;max-width:calc(100vw - 32px);min-height:394px;background:var(--modal-bg);border:1px solid var(--border);border-radius:3px;color:var(--text);font-family:"Proxima Nova",Inter,system-ui,-apple-system,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.45);}
+.le-modal{--modal-bg:#101e2c;--field-bg:#0c1824;--border:#1e3550;--text:#e8eef6;--muted:#9fb0c3;--accent:#3ad967;--btn:#4aff7a;--btn-text:#0b1520;--error:#e5534b;width:800px;max-width:calc(100vw - 32px);min-height:394px;background:var(--modal-bg);border:1px solid var(--border);border-radius:3px;color:var(--text);font-family:"Proxima Nova",Inter,system-ui,-apple-system,sans-serif;box-shadow:0 20px 50px rgba(0,0,0,.45);}
 .le-header{height:45px;padding:0 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
 .le-title{margin:0;font-size:18px;font-weight:400;color:#fff;line-height:1;}
 .le-close{width:28px;height:28px;margin-right:-4px;border:0;background:transparent;color:var(--text);display:inline-flex;align-items:center;justify-content:center;border-radius:999px;cursor:pointer;}

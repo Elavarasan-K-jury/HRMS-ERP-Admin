@@ -1,110 +1,116 @@
 <template>
-    <div class="min-h-screen text-white p-2">
-        <div class="max-w-full px-4 py-3 rounded-lg backdrop-blur-2xl border border-white/30 mx-auto space-y-6">
+    <div class="text-white">
+        <div class="max-w-full grid grid-cols-1 mx-auto p-2 space-y-2">
 
             <!-- Header -->
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div class="rounded-lg px-5 py-4 bg-white/10 border border-white/15 backdrop-blur-xl shadow-lg flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div>
-                    <p class="text-xs uppercase tracking-widest text-slate-400 font-semibold mb-1">
-                        HRMS SYSTEM
-                    </p>
-
-                    <h1
-                        class="text-3xl md:text-4xl font-bold bg-gradient-to-r from-white to-slate-300 bg-clip-text text-transparent">
-                        Holiday Calendar {{ year }}
+                    <h1 class="text-lg font-semibold uppercase text-white/90">
+                        Holiday Calendar
                     </h1>
-
-                    <p class="text-sm text-slate-400 mt-2">
-                        Company holidays, restricted holidays, and optional events for the year.
+                    <p class="text-xs text-white/55 mt-1">
+                        Company holidays, restricted holidays, and optional events for {{ year }}.
                     </p>
                 </div>
 
                 <!-- Year Navigation -->
-                <div class="flex items-center gap-3">
-
-                    <button @click="prevYear"
-                        class="group rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2 text-sm flex items-center gap-2">
-                        <span class="group-hover:-translate-x-1 transition">←</span>
+                <div class="flex items-center gap-2">
+                    <button @click="prevYear" type="button"
+                        class="group px-4 py-2 text-sm font-semibold uppercase tracking-wider rounded-lg border border-white/10 bg-white/5 text-white/70 hover:text-white hover:bg-white/10 transition flex items-center gap-2">
+                        <span class="group-hover:-translate-x-0.5 transition">←</span>
                         {{ year - 1 }}
                     </button>
 
-                    <div class="rounded-lg bg-white px-5 py-2 text-base text-slate-900 font-bold shadow-xl">
+                    <div class="px-4 py-2 rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl text-sm font-bold text-white min-w-[64px] text-center">
                         {{ year }}
                     </div>
 
-                    <button @click="nextYear"
-                        class="group rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2 text-sm flex items-center gap-2">
+                    <button @click="nextYear" type="button"
+                        class="group px-4 py-2 text-sm font-semibold uppercase tracking-wider rounded-lg border border-white/10 bg-white/5 text-white/70 hover:text-white hover:bg-white/10 transition flex items-center gap-2">
                         {{ year + 1 }}
-                        <span class="group-hover:translate-x-1 transition">→</span>
+                        <span class="group-hover:translate-x-0.5 transition">→</span>
                     </button>
                 </div>
             </div>
 
             <!-- Stats -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div
-                    class="card-green bg-gradient-to-br from-emerald-500/10 to-emerald-600/5 border border-emerald-500/20">
-                    <p class="label">Holidays</p>
-                    <p class="value">{{ stats.holiday }}</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div class="rounded-lg border border-emerald-400/20 bg-emerald-500/10 px-4 py-3">
+                    <p class="text-[11px] uppercase tracking-[0.2em] text-white/50 font-semibold">Holidays</p>
+                    <p class="text-2xl font-semibold text-white mt-0.5">{{ stats.holiday }}</p>
                 </div>
-                <div class="card-amber bg-gradient-to-br from-amber-500/10 to-amber-600/5 border border-amber-500/20">
-                    <p class="label">Restricted</p>
-                    <p class="value">{{ stats.restricted }}</p>
+                <div class="rounded-lg border border-amber-400/20 bg-amber-500/10 px-4 py-3">
+                    <p class="text-[11px] uppercase tracking-[0.2em] text-white/50 font-semibold">Restricted</p>
+                    <p class="text-2xl font-semibold text-white mt-0.5">{{ stats.restricted }}</p>
                 </div>
-                <div class="card-sky bg-gradient-to-br from-sky-500/10 to-sky-600/5 border border-sky-500/20">
-                    <p class="label">Optional</p>
-                    <p class="value">{{ stats.optional }}</p>
+                <div class="rounded-lg border border-sky-400/20 bg-sky-500/10 px-4 py-3">
+                    <p class="text-[11px] uppercase tracking-[0.2em] text-white/50 font-semibold">Optional</p>
+                    <p class="text-2xl font-semibold text-white mt-0.5">{{ stats.optional }}</p>
                 </div>
             </div>
 
             <!-- Filters -->
-            <div class="flex flex-wrap items-center justify-between gap-4">
-                <div class="flex flex-wrap gap-2">
-                    <button v-for="f in filters" :key="f.value" @click="activeFilter = f.value"
-                        :class="buttonFilterClass(f.value === activeFilter)">
-                        {{ f.label }}
-                    </button>
-                </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button v-for="f in filters" :key="f.value" type="button" @click="activeFilter = f.value"
+                    class="px-4 py-2 text-sm font-semibold uppercase tracking-wider rounded-lg border transition"
+                    :class="activeFilter === f.value
+                        ? 'text-white bg-white/10 border-[#4aff7a]'
+                        : 'text-white/55 bg-white/5 border-white/10 hover:text-white/85 hover:bg-white/10'">
+                    {{ f.label }}
+                </button>
             </div>
 
             <!-- Table -->
-            <div class="rounded-lg bg-white/5 border border-white/10 backdrop-blur-xl overflow-hidden">
+            <div class="rounded-lg bg-white/10 border border-white/20 backdrop-blur-2xl shadow-[0_18px_60px_rgba(0,0,0,0.85)] overflow-hidden">
 
-                <div class="table-header">
-                    <div class="grid grid-cols-11 gap-4 text-xs uppercase tracking-widest text-slate-400 font-semibold">
-                        <div class="col-span-2">Date</div>
-                        <div class="col-span-4">Holiday</div>
-                        <div class="col-span-4 text-end">Region</div>
-                        <div class="col-span-1 text-center">Type</div>
-                    </div>
+                <div v-if="loading" class="px-4 py-8 space-y-3 animate-pulse">
+                    <div v-for="i in 5" :key="i" class="h-4 w-full rounded bg-white/10" />
                 </div>
 
-                <div v-if="groupedHolidays.length" class="divide-y divide-white/5">
-                    <div v-for="month in groupedHolidays" :key="month.month">
-                        <div class="month-title">{{ month.month }}</div>
-
-                        <div v-for="h in month.items" :key="h.id" class="holiday-row">
-                            <div class="col-span-2">
-                                <div class="date-text">{{ h.dateDisplay }}</div>
-                                <div class="weekday">{{ h.weekday }}</div>
-                            </div>
-
-                            <div class="col-span-4">
-                                <div class="name">{{ h.name }}</div>
-                                <div class="desc" v-if="h.description">{{ h.description }}</div>
-                            </div>
-
-                            <div class="col-span-1 flex items-center justify-center">
-                                <span class="badge" :class="badgeClass(h.type)">
-                                    <span class="dot" :class="dotClass(h.type)"></span>
-                                    {{ typeLabel(h.type) }}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
+                <div v-else class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[720px]">
+                        <thead class="uppercase text-[11px] text-white/50 tracking-[0.18em] border-b border-white/10">
+                            <tr>
+                                <th class="px-4 py-3 w-40">Date</th>
+                                <th class="px-4 py-3">Holiday</th>
+                                <th class="px-4 py-3">Region</th>
+                                <th class="px-4 py-3 w-32 text-center">Type</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-white/5">
+                            <template v-for="month in groupedHolidays" :key="month.month">
+                                <tr class="bg-white/5">
+                                    <td colspan="4"
+                                        class="px-4 py-2 text-[11px] uppercase tracking-[0.18em] text-white/60 font-bold">
+                                        {{ month.month }}
+                                    </td>
+                                </tr>
+                                <tr v-for="h in month.items" :key="h.id" class="hover:bg-white/5 transition">
+                                    <td class="px-4 py-3 whitespace-nowrap">
+                                        <span class="text-sm text-white/90">{{ h.dateDisplay }}</span>
+                                        <span class="ml-2 text-xs text-white/50">{{ h.weekday }}</span>
+                                    </td>
+                                    <td class="px-4 py-3">
+                                        <div class="text-sm font-semibold text-white/90">{{ h.name }}</div>
+                                        <div v-if="h.description" class="text-xs text-white/50 mt-0.5">
+                                            {{ h.description }}
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-3 text-sm text-white/70">{{ h.region || '—' }}</td>
+                                    <td class="px-4 py-3 text-center">
+                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border"
+                                            :class="badgeClass(h._type)">
+                                            <span class="w-1.5 h-1.5 rounded-full" :class="dotClass(h._type)" />
+                                            {{ typeLabel(h._type) }}
+                                        </span>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
                 </div>
 
-                <div v-else class="px-6 py-12 text-center text-slate-400 text-sm">
+                <div v-if="!loading && !groupedHolidays.length" class="px-4 py-10 text-center text-white/50 text-sm">
                     No holidays found for this filter.
                 </div>
 
@@ -122,7 +128,7 @@ import { useHolidayStore } from '../../stores/employee/holiday.store'
 definePageMeta({ layout: 'auth' })
 
 const store = useHolidayStore()
-const { holidays, loading, filter_year } = storeToRefs(store)
+const { loading, filter_year } = storeToRefs(store)
 
 const year = computed({
     get: () => filter_year.value,
@@ -138,19 +144,25 @@ const filters = [
     { value: 'OPTIONAL', label: 'Optional' },
 ]
 
-const buttonFilterClass = (active) => active
-    ? 'px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider bg-white/15 border border-white/25 text-white'
-    : 'px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider bg-white/5 border border-white/10 text-white/60 hover:bg-white/10 hover:text-white transition-all'
-
 /* ---- Fetch on Mount ---- */
 onMounted(() => {
     store.fetchAllHolidays()
 })
 
+/* ---- Normalize type: leave_optional marks a restricted/optional holiday ---- */
+const resolveType = (h) => {
+    const t = String(h?.type || 'PUBLIC').toUpperCase()
+    if (t === 'PUBLIC') {
+        return (h?.leave_optional === true || h?.leaveOptional === true) ? 'RESTRICTED' : 'PUBLIC'
+    }
+    return t
+}
+
 /* ---- Filter by active filter + year ---- */
 const filtered = computed(() => {
     return store.getHolidaysByYear()
-        .filter(h => activeFilter.value === 'all' || h.type === activeFilter.value)
+        .map(h => ({ ...h, _type: resolveType(h) }))
+        .filter(h => activeFilter.value === 'all' || h._type === activeFilter.value)
         .map(h => {
             const d = new Date(h.date)
             return {
@@ -175,120 +187,36 @@ const groupedHolidays = computed(() => {
 
 /* ---- Stats ---- */
 const stats = computed(() => {
-    const list = store.getHolidaysByYear()
+    const list = store.getHolidaysByYear().map(resolveType)
     return {
-        holiday: list.filter(h => h.type === 'PUBLIC').length,
-        restricted: list.filter(h => h.type === 'RESTRICTED').length,
-        optional: list.filter(h => h.type === 'OPTIONAL').length
+        holiday: list.filter(t => t === 'PUBLIC').length,
+        restricted: list.filter(t => t === 'RESTRICTED').length,
+        optional: list.filter(t => t === 'OPTIONAL').length
     }
 })
 
 /* ---- UI Helpers ---- */
 const typeLabel = t => ({
-    holiday: 'Holiday',
-    restricted: 'Restricted',
-    optional: 'Optional'
-}[t] || t)
+    PUBLIC: 'Holiday',
+    RESTRICTED: 'Restricted',
+    OPTIONAL: 'Optional',
+    WEEK_OFF: 'Week Off',
+    COMPANY_EVENT: 'Event'
+}[String(t).toUpperCase()] || t)
 
 const badgeClass = t => ({
-    holiday: 'badge-green',
-    restricted: 'badge-amber',
-    optional: 'badge-sky'
-}[t] || '')
+    PUBLIC: 'bg-emerald-500/10 text-emerald-200 border-emerald-400/40',
+    RESTRICTED: 'bg-amber-400/10 text-amber-300 border-amber-400/30',
+    OPTIONAL: 'bg-sky-500/10 text-sky-200 border-sky-400/40'
+}[String(t).toUpperCase()] || 'bg-emerald-500/10 text-emerald-200 border-emerald-400/40')
 
+const dotClass = t => ({
+    PUBLIC: 'bg-emerald-400',
+    RESTRICTED: 'bg-amber-400',
+    OPTIONAL: 'bg-sky-400'
+}[String(t).toUpperCase()] || 'bg-emerald-400')
 
 /* ---- Year Navigation ---- */
 const prevYear = () => year.value--
 const nextYear = () => year.value++
-const dotClass = t => ({
-    public: 'dot-green',
-    restricted: 'dot-amber',
-    optional: 'dot-sky'
-}[t.toLowerCase()] || '');
 </script>
-
-<style scoped>
-.card-green {
-    @apply rounded-lg p-6 bg-emerald-500/10 border border-emerald-500/20;
-}
-
-.card-amber {
-    @apply rounded-lg p-6 bg-amber-500/10 border border-amber-500/20;
-}
-
-.card-sky {
-    @apply rounded-lg p-6 bg-sky-500/10 border border-sky-500/20;
-}
-
-.label {
-    @apply text-xs uppercase tracking-widest opacity-70 mb-2;
-}
-
-.value {
-    @apply text-4xl font-bold text-white;
-}
-
-.table-header {
-    @apply bg-white/5 border-b border-white/10 px-6 py-4;
-}
-
-.month-title {
-    @apply px-6 py-4 text-xs uppercase tracking-widest text-slate-300 font-bold bg-white/5;
-}
-
-.holiday-row {
-    @apply grid grid-cols-11 gap-4 px-6 py-4 hover:bg-white/5 transition;
-}
-
-.date-text {
-    @apply font-mono text-sm font-semibold;
-}
-
-.weekday {
-    @apply text-xs text-slate-400;
-}
-
-.name {
-    @apply font-semibold text-white;
-}
-
-.desc {
-    @apply text-xs text-slate-400 mt-1;
-}
-
-.region {
-    @apply text-sm text-slate-300;
-}
-
-.badge {
-    @apply inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium border;
-}
-
-.badge-green {
-    @apply border-emerald-400/40 bg-emerald-500/10 text-emerald-300;
-}
-
-.badge-amber {
-    @apply border-amber-400/40 bg-amber-500/10 text-amber-300;
-}
-
-.badge-sky {
-    @apply border-sky-400/40 bg-sky-500/10 text-sky-300;
-}
-
-.dot {
-    @apply h-1.5 w-1.5 rounded-full;
-}
-
-.dot-green {
-    @apply bg-emerald-400;
-}
-
-.dot-amber {
-    @apply bg-amber-400;
-}
-
-.dot-sky {
-    @apply bg-sky-400;
-}
-</style>

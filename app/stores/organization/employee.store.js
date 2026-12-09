@@ -1,5 +1,36 @@
 import { defineStore } from 'pinia'
 
+// Normalize API errors so the UI never shows "[object Object]" when the
+// gateway returns a structured error (e.g. { error: { name: 'ZodError', message: '[...]' } }).
+export const extractApiErrorMessage = (err) => {
+    const data = err?.response?.data
+    let message = data?.error ?? data?.message ?? err?.message ?? 'Something went wrong'
+    let details = data?.details
+
+    if (message && typeof message === 'object') {
+        details = message.details || details
+        message = message.message || message.error || ''
+    }
+
+    if (typeof message === 'string' && (message.trim().startsWith('[') || message.trim().startsWith('{'))) {
+        try {
+            const parsed = JSON.parse(message)
+            const list = Array.isArray(parsed) ? parsed : [parsed]
+            const messages = list.map(i => i?.message).filter(Boolean)
+            if (messages.length) message = messages.join(', ')
+        } catch {
+            // keep original message if it is not valid JSON
+        }
+    }
+
+    if ((!message || message === 'Something went wrong') && Array.isArray(details) && details.length) {
+        const messages = details.map(d => d?.message || d?.field).filter(Boolean)
+        if (messages.length) message = messages.join(', ')
+    }
+
+    return String(message || 'Something went wrong').replace(/^\d+ [A-Z_]+:\s*/, '')
+}
+
 export const useEmployeesStore = defineStore('employee', {
     state: () => ({
         all_employees: [],
@@ -490,8 +521,7 @@ probationPolicyId: this.probation_policy_id?.value || this.probation_policy_id |
                 }
             } catch (err) {
                 console.error('❌ Failed to save employee:', err)
-                const rawMsg = err?.response?.data?.error || err?.response?.data?.message || err?.message || 'Something went wrong'
-                toast.error({ title: 'Error!', message: String(rawMsg).replace(/^\d+ [A-Z_]+:\s*/, ''), timeout: 4000 })
+                toast.error({ title: 'Error!', message: extractApiErrorMessage(err), timeout: 4000 })
                 this.error = err
                 throw err
             } finally {
@@ -562,7 +592,7 @@ probationPolicyId: this.probation_policy_id?.value || this.probation_policy_id |
                 }
             } catch (err) {
                 console.error('❌ Failed to delete employee:', err)
-                toast.error({ title: 'Error!', message: err.message, timeout: 1500 })
+                toast.error({ title: 'Error!', message: extractApiErrorMessage(err), timeout: 1500 })
                 this.error = err
             } finally {
                 await this.fetchEmployees()
@@ -588,7 +618,7 @@ probationPolicyId: this.probation_policy_id?.value || this.probation_policy_id |
                 return data
             } catch (err) {
                 console.error('❌ Failed to update employee fields:', err)
-                toast.error({ title: 'Error!', message: err.response?.data?.error || err.message, timeout: 1500 })
+                toast.error({ title: 'Error!', message: extractApiErrorMessage(err), timeout: 1500 })
                 this.error = err
                 throw err
             } finally {
@@ -614,7 +644,7 @@ probationPolicyId: this.probation_policy_id?.value || this.probation_policy_id |
                 return null
             } catch (err) {
                 console.error('❌ Failed to extend probation:', err)
-                toast.error({ title: 'Error!', message: err.message, timeout: 1500 })
+                toast.error({ title: 'Error!', message: extractApiErrorMessage(err), timeout: 1500 })
                 this.error = err
                 return null
             }

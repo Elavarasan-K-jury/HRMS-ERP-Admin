@@ -15,14 +15,14 @@
           <div><label class="block text-xs text-white/60 mb-1">Start Date *</label><input v-model="leaveForm.start_date" type="date" class="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white [color-scheme:dark]" /></div>
           <div><label class="block text-xs text-white/60 mb-1">End Date *</label><input v-model="leaveForm.end_date" type="date" class="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white [color-scheme:dark]" /></div>
         </div>
-        <label class="flex items-center gap-2 text-sm text-white/70"><input v-model="leaveForm.is_half_day" type="checkbox" class="accent-[#5b4bb5]" />Half day</label>
+        <label class="flex items-center gap-2 text-sm text-white/70"><input v-model="leaveForm.is_half_day" type="checkbox" class="accent-[#4aff7a]" />Half day</label>
         <div v-if="leaveForm.is_half_day"><label class="block text-xs text-white/60 mb-1">Half Day Type</label><select v-model="leaveForm.half_day_type" class="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white [color-scheme:dark]"><option value="FIRST_HALF">First Half</option><option value="SECOND_HALF">Second Half</option></select></div>
         <div><label class="block text-xs text-white/60 mb-1">Reason</label><textarea v-model="leaveForm.reason" rows="3" class="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white resize-y"></textarea></div>
         <p v-if="leaveError" class="text-xs text-red-400">{{ leaveError }}</p>
       </div>
       <template #footer>
         <UiButton color="#fff" text="Cancel" size="sm" @click="showLeaveModal=false" />
-        <UiButton color="#5b4bb5" text="Submit Request" size="sm" :loading="leaveSubmitting" @click="submitLeave" prepend-icon="lucide:send" />
+        <UiButton color="#4aff7a" text="Submit Request" size="sm" :loading="leaveSubmitting" @click="submitLeave" prepend-icon="lucide:send" />
       </template>
     </UiSidebarModal>
 
@@ -36,7 +36,7 @@
       </div>
       <template #footer>
         <UiButton color="#fff" text="Cancel" size="sm" @click="showCompOffModal=false" />
-        <UiButton color="#5b4bb5" text="Submit Request" size="sm" :loading="compOffSubmitting" @click="submitCompOff" />
+        <UiButton color="#4aff7a" text="Submit Request" size="sm" :loading="compOffSubmitting" @click="submitCompOff" />
       </template>
     </UiSidebarModal>
   </div>

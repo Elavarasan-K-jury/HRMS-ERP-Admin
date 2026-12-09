@@ -5,10 +5,10 @@
                 @click.self="close">
                 <section ref="panelRef" role="dialog" aria-modal="true" aria-labelledby="regularisation-title"
                     tabindex="-1" @keydown="onPanelKeydown"
-                    class="reg-panel relative flex h-[100dvh] w-screen flex-col overflow-hidden border-l border-[#2A3B50] bg-[#0F1B2A] text-white shadow-[-24px_0_80px_rgba(0,0,0,0.7)] outline-none min-[480px]:h-full min-[480px]:w-[448px] min-[480px]:max-w-[100vw]">
+                    class="reg-panel relative flex h-[100dvh] w-screen flex-col overflow-hidden border-l border-white/15 bg-[#0F1B2A]/90 backdrop-blur-2xl text-white shadow-[-24px_0_80px_rgba(0,0,0,0.7)] outline-none min-[480px]:h-full min-[480px]:w-[448px] min-[480px]:max-w-[100vw]">
                     <!-- Sticky header -->
                     <header
-                        class="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-3 border-b border-[#2A3B50] bg-[#0F1B2A] px-5 py-4">
+                        class="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-3 border-b border-white/15 bg-[#0F1B2A]/80 backdrop-blur-2xl px-5 py-4">
                         <h2 id="regularisation-title" class="text-xl font-medium leading-tight text-white/90">
                             Request Attendance Regularization
                         </h2>
@@ -36,7 +36,7 @@
                                     </p>
                                 </div>
                             </div>
-                            <div class="mt-4 border-t border-[#2A3B50]" />
+                            <div class="mt-4 border-t border-white/15" />
                         </div>
 
                         <!-- Mode radio -->
@@ -141,7 +141,7 @@
                                 Note <span v-if="requireNote" class="text-rose-400">*</span>
                             </label>
                             <textarea id="reg-note" v-model="note" rows="3" placeholder="Enter note"
-                                class="min-h-[110px] w-full resize-y rounded-md border border-brand-500/30 bg-[#080D14] px-3 py-2.5 text-sm text-white/85 outline-none placeholder:text-white/30 focus:border-brand-400/70" />
+                                class="min-h-[110px] w-full resize-y rounded-md border border-brand-500/30 bg-white/5 px-3 py-2.5 text-sm text-white/85 outline-none placeholder:text-white/30 focus:border-brand-400/70" />
                         </div>
 
                         <p v-if="errorMessage" class="rounded-md border border-rose-400/25 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"
@@ -152,7 +152,7 @@
 
                     <!-- Sticky footer -->
                     <footer
-                        class="sticky bottom-0 z-20 flex shrink-0 items-center justify-end gap-3 border-t border-[#2A3B50] bg-[#0F1B2A] px-5 py-4">
+                        class="sticky bottom-0 z-20 flex shrink-0 items-center justify-end gap-3 border-t border-white/15 bg-[#0F1B2A]/80 backdrop-blur-2xl px-5 py-4">
                         <UiButton color="#ffffff" size="sm" rounded="md" :fill-opacity="0" :frost-opacity="0"
                             :glow="0" :blur="0" :border-opacity="0.18" data-testid="reg-cancel" @click="close">
                             <span class="text-white/70">Cancel</span>
