@@ -40,7 +40,7 @@
             <div class="space-y-3 md:border-l md:border-white/10 md:pl-4">
                 <UiButton data-testid="clock-toggle" size="lg" rounded="lg"
                     :color="buttonLoading ? '#ddd' : (isClockedOut ? '#fff' : '#4aff7a')"
-                    :disabled="buttonLoading" class="w-full" @click="onClockToggle">
+                    :disabled="readOnly || disableClock || buttonLoading" class="w-full" @click="onClockToggle">
                     <template v-if="buttonLoading">
                         <span class="font-mono text-sm font-semibold text-white">Loading…</span>
                     </template>
@@ -79,10 +79,13 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useEmployeeAttendanceStore as useClockAttendanceStore } from '../../stores/organization/attendance.store'
 
 const props = defineProps({
-    remoteFlags: {
-        type: Object,
-        default: () => ({ workFromHome: false }),
-    },
+    remoteFlags: { type: Object, default: () => ({ workFromHome: false }) },
+    readOnly: { type: Boolean, default: false },
+    disableClock: { type: Boolean, default: false },
+    checkInAt: { type: String, default: '' },
+    checkOutAt: { type: String, default: '' },
+    effectiveHours: { type: Number, default: 0 },
+    grossHours: { type: Number, default: 0 },
 })
 
 const emit = defineEmits(['quick-action', 'clock-out', 'clock-in'])
@@ -120,19 +123,28 @@ const formatHoursDuration = (hours) => {
 }
 
 const isClockedOut = computed(() => {
+    if (props.readOnly || props.disableClock) {
+        if (props.checkInAt && !props.checkOutAt) return false
+        if (props.checkInAt && props.checkOutAt) return true
+        // fallback to unknown => show Clock In
+        return true
+    }
     const att = clockStore.todayAttendance
     if (!att || !att.check_in) return true
     if (att.check_in && !att.check_out) return false
     return true
 })
 const isClockedIn = computed(() => !isClockedOut.value)
-const buttonLoading = computed(() => clockStore.buttonLoading)
+const buttonLoading = computed(() => !(props.readOnly || props.disableClock) && clockStore.buttonLoading)
+
 
 // Effective hours are authoritative from the backend (built from real punches).
-const effectiveLabel = computed(() => formatHoursDuration(clockStore.effectiveTime))
+const useExternal = computed(() => props.readOnly || props.disableClock)
+const effectiveLabel = computed(() => formatHoursDuration(useExternal.value ? (props.effectiveHours ?? 0) : clockStore.effectiveTime))
 
 // Gross hours tick live only while a session is open. Gross must never be < effective.
 const grossLabel = computed(() => {
+    if (useExternal.value) return formatHoursDuration(Math.max(Number(props.grossHours) || 0, Number(props.effectiveHours) || 0))
     const base = Number(clockStore.grossTime) || 0
     const effective = Number(clockStore.effectiveTime) || 0
     let gross = base
@@ -144,24 +156,24 @@ const grossLabel = computed(() => {
 })
 
 const sinceLastLoginLabel = computed(() => {
-    const inAt = clockStore.todayCheckInAt
+    const inAt = useExternal.value ? props.checkInAt : clockStore.todayCheckInAt
     if (!inAt) return '—'
     const start = new Date(inAt).getTime()
     if (Number.isNaN(start)) return '—'
-    const end = isClockedIn.value
-        ? now.value.getTime()
-        : (clockStore.todayCheckOutAt ? new Date(clockStore.todayCheckOutAt).getTime() : start)
+    const outAt = useExternal.value ? props.checkOutAt : clockStore.todayCheckOutAt
+    const end = (useExternal.value ? !outAt : isClockedIn.value) ? now.value.getTime() : (new Date(outAt).getTime() || start)
     if (Number.isNaN(end)) return '—'
     return formatHoursDuration(Math.max(0, end - start) / 3600000)
 })
 
 const quickActions = computed(() => [
     { id: 'partial-day', label: 'Partial Day Request', icon: 'lucide:calendar-clock', testId: 'action-partial-day' },
+    { id: 'on-duty', label: 'On Duty', icon: 'lucide:briefcase', testId: 'action-on-duty' },
     { id: 'attendance-policy', label: 'Attendance Policy', icon: 'lucide:shield-check', testId: 'action-attendance-policy' },
 ])
 
 const onClockToggle = async () => {
-    if (buttonLoading.value) return
+    if (props.readOnly || props.disableClock || buttonLoading.value) return
     if (isClockedOut.value) {
         await clockStore.clockIn()
         emit('clock-in')
@@ -183,7 +195,7 @@ onMounted(async () => {
     timer = setInterval(() => {
         now.value = new Date()
     }, 1000)
-    await clockStore.getTodayAttendance()
+    if (!(props.readOnly || props.disableClock)) await clockStore.getTodayAttendance()
 })
 
 onBeforeUnmount(() => {

@@ -125,7 +125,8 @@
                 </div>
                 <div class="field">
                     <p class="lbl">Date of Birth</p>
-                    <FormInput v-model="personal.date_of_birth" type="date" class="w-full" color="#fff" prepend-icon="bx:bx-calendar" size="md" rounded="lg" placeholder="Date of Birth" />
+                    <FormInput v-model="personal.date_of_birth" type="date" class="w-full" color="#fff" prepend-icon="bx:bx-calendar" size="md" rounded="lg" placeholder="Date of Birth" :max="maxAdultDob" />
+                    <p class="mt-1 text-[11px] text-white/45">Must be at least 18 years old.</p>
                 </div>
                 <div class="field">
                     <p class="lbl">Gender</p>
@@ -297,7 +298,8 @@
                     <div class="field">
                         <p class="lbl">Date of Birth</p>
                         <FormInput v-model="form.date_of_birth" type="date" class="w-full" color="#fff" prepend-icon="bx:bx-calendar"
-                            size="md" rounded="lg" placeholder="Date of Birth" />
+                            size="md" rounded="lg" placeholder="Date of Birth" :max="maxAdultDob" />
+                        <p class="mt-1 text-[11px] text-white/45">Must be at least 18 years old.</p>
                     </div>
                 </div>
             </div>
@@ -426,6 +428,22 @@ function closeSection() {
 // ---------- Change detection (only changed fields are sent) ----------
 const norm = (v) => (v == null ? '' : String(v).trim())
 const normDate = (v) => (v ? String(v).slice(0, 10) : '')
+const maxAdultDob = computed(() => {
+    const t = new Date()
+    const d = new Date(t.getFullYear() - 18, t.getMonth(), t.getDate())
+    const pad = (n) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
+})
+function isUnder18(dob) {
+    if (!dob) return false
+    const d = new Date(dob)
+    if (Number.isNaN(d.getTime())) return false
+    const t = new Date()
+    let age = t.getFullYear() - d.getFullYear()
+    const m = t.getMonth() - d.getMonth()
+    if (m < 0 || (m === 0 && t.getDate() < d.getDate())) age--
+    return age < 18
+}
 
 function sameAddr(a, b) {
     const keys = ['address_line1', 'address_line2', 'city', 'state', 'country', 'postal_code']
@@ -442,7 +460,10 @@ function buildChanges() {
         if (norm(p.last_name) !== norm(e.last_name)) changes.lastName = norm(p.last_name) || null
         if (norm(p.display_name) !== norm(e.display_name)) changes.displayName = norm(p.display_name) || null
         const dob = normDate(p.date_of_birth)
-        if (dob !== normDate(e.date_of_birth)) changes.dateOfBirth = dob || null
+        if (dob !== normDate(e.date_of_birth)) {
+            if (isUnder18(dob)) throw new Error('Employee must be at least 18 years old.')
+            changes.dateOfBirth = dob || null
+        }
         if (norm(p.gender) !== norm(e.gender)) changes.gender = norm(p.gender) || null
         if (norm(p.marital_status) !== norm(e.marital_status)) changes.maritalStatus = norm(p.marital_status) || null
         if (norm(p.blood_group) !== norm(e.blood_group)) changes.bloodGroup = norm(p.blood_group) || null
@@ -491,7 +512,11 @@ function validateChanges(changes) {
 
 async function saveSection() {
     if (saving.value) return
-    const changes = buildChanges()
+    let changes
+    try { changes = buildChanges() } catch (err) {
+        useToast().error({ title: 'Invalid Date of Birth', message: err?.message || 'Employee must be at least 18 years old.', timeout: 2500 })
+        return
+    }
     if (Object.keys(changes).length === 0) {
         useToast().info({ title: 'No changes', message: 'No changes were made.', timeout: 1500 })
         closeSection()

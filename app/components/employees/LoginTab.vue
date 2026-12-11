@@ -3,7 +3,7 @@
         <div
             class="rounded-lg p-5 bg-white/10 border h-16 border-white/15 backdrop-blur-xl shadow-lg flex items-center justify-between">
             <div>
-                <h2 class="text-lg font-semibold uppercase text-white/90">Employee Login</h2>
+                <h2 class="text-lg font-semibold uppercase text-white/90">Portal Logins</h2>
                 <p class="text-xs text-white/55">Manage registered access and review sign-in activity.</p>
             </div>
             <UiButton color="#fff" text="Reload" prepend-icon="ion:refresh" @click="refreshActiveTab" />

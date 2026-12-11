@@ -71,6 +71,7 @@ export const useDepartmentStore = defineStore('department', {
                     return {
                         value: e.id,
                         label,
+                        name: e.name,
                         parent_id: e.parent_id || null,
                         children: e.children || [],
                     }

@@ -70,6 +70,36 @@ const subDeptOptions = computed(() => {
         .filter(d => selected.includes(d.parent_id))
         .map(d => ({ value: d.value, label: d.label }))
 })
+
+const buildDepartmentFilter = () => {
+    const selectedParents = selectedDepartments.value
+    const selectedSubs = selectedSubDepartments.value
+    if (!selectedParents.length && !selectedSubs.length) return null
+    const subIds = new Set(selectedSubs)
+    const parentOfSub = new Set(
+        departmentStore.department_select
+            .filter(d => subIds.has(d.value) && d.parent_id)
+            .map(d => d.parent_id)
+    )
+    const ids = []
+    for (const parentId of selectedParents) {
+        if (parentOfSub.has(parentId)) {
+            for (const subId of selectedSubs) {
+                const sub = departmentStore.department_select.find(d => d.value === subId)
+                if (sub?.parent_id === parentId) ids.push(subId)
+            }
+        } else {
+            ids.push(parentId)
+        }
+    }
+    for (const subId of selectedSubs) {
+        const sub = departmentStore.department_select.find(d => d.value === subId)
+        if (!sub?.parent_id || !selectedParents.includes(sub.parent_id)) {
+            if (!ids.includes(subId)) ids.push(subId)
+        }
+    }
+    return ids.length ? ids.join(',') : null
+}
 const branchOptions = computed(() => {
     const opts = branchStore.branch_select.map(b => ({ value: b.value, label: b.label }))
     if (orgName.value) opts.unshift({ value: '__org__', label: orgName.value })
@@ -90,11 +120,7 @@ const resetFilters = () => {
 
 const fetchData = async () => {
     if (authStore.organization) {
-        const deptId = selectedSubDepartments.value.length
-            ? selectedSubDepartments.value.join(',')
-            : selectedDepartments.value.length
-                ? selectedDepartments.value.join(',')
-                : null
+        const deptId = buildDepartmentFilter()
         const branchId = selectedBranches.value.includes('__org__')
             ? null
             : selectedBranches.value.length
@@ -105,7 +131,16 @@ const fetchData = async () => {
 }
 
 watch(selectedDepartments, () => {
-    selectedSubDepartments.value = []
+    const allowed = new Set(
+        departmentStore.department_select
+            .filter(d => selectedDepartments.value.includes(d.parent_id))
+            .map(d => d.value)
+    )
+    const pruned = selectedSubDepartments.value.filter(v => allowed.has(v))
+    if (pruned.length !== selectedSubDepartments.value.length) {
+        selectedSubDepartments.value = pruned
+        return
+    }
     fetchData()
 })
 

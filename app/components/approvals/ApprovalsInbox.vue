@@ -51,43 +51,11 @@
     </div>
 
     <!-- Filters -->
-    <div class="relative z-30 rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl p-3">
+    <div class="relative z-30 rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl shadow-lg p-3">
       <div class="text-[11px] uppercase tracking-[0.2em] text-white/55 font-semibold mb-2">Filters</div>
-      <div class="filter-bar flex flex-wrap items-stretch gap-2">
-        <!-- Department: checkbox multi-select, hierarchical order -->
-        <div class="relative min-w-0 flex-1 basis-[170px]">
-          <button type="button"
-            class="flex h-10 w-full items-center justify-between gap-2 rounded-2xl border px-3 text-sm shadow-[0_8px_30px_rgba(0,0,0,.25)] transition-colors hover:brightness-110 focus:outline-none"
-            style="background: linear-gradient(to bottom right, rgba(255,255,255,0.06), transparent), rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.8); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); color: rgba(255,255,255,1);"
-            :aria-expanded="deptOpen" aria-haspopup="listbox" @click.stop="deptOpen = !deptOpen">
-            <span class="truncate">{{ departmentLabel }}</span>
-            <Icon name="lucide:chevron-down" class="w-4 h-4 shrink-0 opacity-80 transition-transform" :class="deptOpen ? 'rotate-180' : ''" />
-          </button>
-          <div v-if="deptOpen" class="absolute left-0 top-full z-50 mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-white/15 bg-[rgba(20,20,30,0.96)] p-2 shadow-2xl backdrop-blur-xl" @click.stop>
-            <input v-model="deptSearch" type="text" placeholder="Search department"
-              class="mb-2 w-full rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-white/30" />
-            <div class="max-h-64 overflow-y-auto">
-              <label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-white/5 text-sm cursor-pointer">
-                <input type="checkbox" class="h-4 w-4 accent-[#5b4bb5]" :checked="!filters.department.length" @change="filters.department = []" />
-                <span class="text-white/85">All Departments</span>
-              </label>
-              <label v-for="opt in filteredDepartmentOptions" :key="opt.value"
-                class="flex items-start gap-2 rounded px-2 py-1.5 text-sm hover:bg-white/5 cursor-pointer"
-                :style="{ paddingLeft: `${8 + (opt.depth || 0) * 16}px` }">
-                <input type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-[#5b4bb5]" :checked="filters.department.includes(opt.value)" @change="toggleDepartment(opt.value)" />
-                <span class="min-w-0">
-                  <span class="block truncate" :class="opt.hasChildren ? 'text-white font-medium' : 'text-white/85'">{{ opt.name }}</span>
-                  <span v-if="opt.parentName" class="block truncate text-[11px] text-white/40">{{ opt.parentName }} / {{ opt.name }}</span>
-                </span>
-              </label>
-              <div v-if="!filteredDepartmentOptions.length" class="px-2 py-3 text-xs text-white/45">No departments found</div>
-            </div>
-            <div class="mt-2 flex items-center justify-between gap-2 border-t border-white/10 pt-2">
-              <button type="button" class="text-xs text-white/60 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed" :disabled="!filters.department.length" @click="filters.department = []">Clear</button>
-              <button type="button" class="rounded-lg bg-[#5b4bb5] px-3 py-1 text-xs font-medium text-white hover:brightness-110" @click="deptOpen = false">Done</button>
-            </div>
-          </div>
-        </div>
+      <div class="filter-bar flex flex-wrap items-center gap-2">
+        <EmployeesFilterDropdown v-model="selectedDepartments" :options="deptFilterOptions" title="Department" />
+        <EmployeesFilterDropdown v-model="selectedSubDepartments" :options="subDeptFilterOptions" title="Sub Department" />
         <div class="min-w-0 flex-1 basis-[150px]">
           <FormSelect v-model="filters.location" :options="locationOptions" placeholder="Location" color="#fff" clearable />
         </div>
@@ -101,12 +69,13 @@
           <FormSelect v-model="filters.status" :options="statusOptions" :placeholder="activeEntity === 'LEAVE' ? 'Leave Status' : 'Request Status'" color="#fff" clearable />
         </div>
         <input v-model="filters.dateFrom" type="date" :aria-label="activeEntity === 'LEAVE' ? 'Duration from' : 'Requested from'"
-          class="h-10 w-full min-w-0 flex-1 basis-[140px] rounded-2xl border border-white/15 bg-white/10 px-3 text-sm text-white shadow-[0_8px_30px_rgba(0,0,0,.25)] [color-scheme:dark] focus:outline-none focus:border-white/30" />
+          class="h-[38px] w-full min-w-0 flex-1 basis-[150px] rounded-lg border border-white/15 bg-black/20 px-3 text-sm text-white [color-scheme:dark] outline-none transition focus:border-emerald-300/60" />
         <input v-model="filters.dateTo" type="date" :aria-label="activeEntity === 'LEAVE' ? 'Duration to' : 'Requested to'"
-          class="h-10 w-full min-w-0 flex-1 basis-[140px] rounded-2xl border border-white/15 bg-white/10 px-3 text-sm text-white shadow-[0_8px_30px_rgba(0,0,0,.25)] [color-scheme:dark] focus:outline-none focus:border-white/30" />
+          class="h-[38px] w-full min-w-0 flex-1 basis-[150px] rounded-lg border border-white/15 bg-black/20 px-3 text-sm text-white [color-scheme:dark] outline-none transition focus:border-emerald-300/60" />
         <div class="min-w-0 flex-[2] basis-[220px]">
           <FormInput v-model="filters.search" placeholder="Search employee…" color="#fff" prepend-icon="lucide:search" clearable />
         </div>
+        <UiButton size="xs" color="#4aff7a" text="Reset" prepend-icon="ion:close-circle-outline" @click="resetFilters" />
       </div>
     </div>
 
@@ -143,26 +112,26 @@
     </div>
 
     <!-- Loading state -->
-    <div v-if="loading && !rows.length" class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl py-12 text-center">
+    <div v-if="loading && !rows.length" class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl shadow-lg py-12 text-center">
       <Icon name="lucide:loader-2" class="w-6 h-6 text-white/40 animate-spin mx-auto mb-2" />
       <p class="text-sm text-white/50">Loading pending {{ activeTabLabel.toLowerCase() }} approvals…</p>
     </div>
 
     <!-- Empty state -->
-    <div v-else-if="!activeItems.length" class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl py-12 text-center">
+    <div v-else-if="!activeItems.length" class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl shadow-lg py-12 text-center">
       <Icon name="ion:checkmark-circle-outline" class="w-8 h-8 text-emerald-400/70 mx-auto mb-2" />
       <p class="text-sm text-white/60">No pending {{ activeTabLabel.toLowerCase() }} approvals</p>
       <p class="text-xs text-white/40 mt-1">New requests awaiting review will appear here.</p>
     </div>
 
-    <div v-else-if="!filteredRows.length" class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl py-12 text-center">
+    <div v-else-if="!filteredRows.length" class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl shadow-lg py-12 text-center">
       <Icon name="lucide:search-x" class="w-8 h-8 text-white/40 mx-auto mb-2" />
       <p class="text-sm text-white/60">No requests match these filters</p>
       <button type="button" class="mt-2 text-xs text-[#7bbcff] hover:underline" @click="resetFilters">Clear filters</button>
     </div>
 
     <!-- 4. Table -->
-    <div v-else-if="activeEntity === 'REGULARISATION'" class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
+    <div v-else-if="activeEntity === 'REGULARISATION'" class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl shadow-lg overflow-hidden">
       <div class="flex">
         <!-- FROZEN LEFT -->
         <div class="flex-1 min-w-0 overflow-hidden">
@@ -257,7 +226,7 @@
       </div>
     </div>
 
-    <div v-else-if="activeEntity === 'COMP_OFF'" class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
+    <div v-else-if="activeEntity === 'COMP_OFF'" class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl shadow-lg overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full text-sm min-w-[960px]">
           <thead>
@@ -303,7 +272,7 @@
       </div>
     </div>
 
-    <div v-else-if="activeEntity === 'OVERTIME'" class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
+    <div v-else-if="activeEntity === 'OVERTIME'" class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl shadow-lg overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full text-sm min-w-[980px]">
           <thead>
@@ -345,7 +314,7 @@
       </div>
     </div>
 
-    <div v-else-if="activeEntity === 'WFH_OD' || activeEntity === 'PARTIAL_DAY'" class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
+    <div v-else-if="activeEntity === 'WFH_OD' || activeEntity === 'PARTIAL_DAY'" class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl shadow-lg overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full text-sm min-w-[1020px]">
           <thead>
@@ -394,7 +363,7 @@
       </div>
     </div>
 
-    <div v-else class="rounded-xl border border-white/15 bg-white/10 backdrop-blur-2xl overflow-hidden">
+    <div v-else class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-xl shadow-lg overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full text-sm min-w-[960px]">
           <thead>
@@ -579,7 +548,6 @@
     </UiModal>
 
     <!-- Click-away for popovers -->
-    <div v-if="deptOpen" class="fixed inset-0 z-20" @click="deptOpen = false" />
     <div v-if="showColumnMenu || rowMenuId" class="fixed inset-0 z-20" @click="closePopovers" />
   </div>
 </template>
@@ -590,6 +558,7 @@ import { useApprovalStore } from '~/stores/organization/approval.store'
 import { useLeaveRequestStore } from '~/stores/organization/leaveRequest.store'
 import { useLeaveTypeStore } from '~/stores/organization/leaveType.store'
 import { useAuthStore } from '~/stores/shared/auth.store'
+import { useDepartmentStore } from '~/stores/organization/department.store'
 
 const emit = defineEmits(['refresh'])
 
@@ -597,6 +566,7 @@ const approvalStore = useApprovalStore()
 const leaveStore = useLeaveRequestStore()
 const leaveTypeStore = useLeaveTypeStore()
 const authStore = useAuthStore()
+const departmentStore = useDepartmentStore()
 const toast = useToast()
 const route = useRoute()
 const router = useRouter()
@@ -671,8 +641,8 @@ const filters = reactive({
   dateTo: '',
   search: '',
 })
-const deptOpen = ref(false)
-const deptSearch = ref('')
+const selectedDepartments = ref([])
+const selectedSubDepartments = ref([])
 
 const optionalColumns = [
   { key: 'employeeNumber', label: 'Employee Number' },
@@ -843,55 +813,32 @@ const departmentParentByName = computed(() => {
   return map
 })
 
-const departmentOptions = computed(() => {
-  const depts = allDepartments.value.filter(d => d && d.name)
-  const byId = new Map(depts.map(d => [d.id, d]))
-  const byParent = new Map()
-  for (const dept of depts) {
-    const parentId = dept.parent_id || dept.parentId || ''
-    const key = parentId && byId.has(parentId) ? parentId : ''
-    if (!byParent.has(key)) byParent.set(key, [])
-    byParent.get(key).push(dept)
-  }
-  const out = []
-  const listed = new Set()
-  const walk = (parentId, depth, parentName) => {
-    const children = (byParent.get(parentId) || []).slice().sort((a, b) => a.name.localeCompare(b.name))
-    for (const dept of children) {
-      out.push({
-        name: dept.name,
-        value: dept.name,
-        depth,
-        parentName: parentName || '',
-        hasChildren: (byParent.get(dept.id) || []).length > 0,
-      })
-      listed.add(dept.name)
-      walk(dept.id, depth + 1, dept.name)
-    }
-  }
-  walk('', 0, '')
-  // Departments referenced by rows but missing from the org list.
-  for (const row of activeItems.value) {
-    const name = row.department
-    if (name && name !== '—' && !listed.has(name)) {
-      out.push({ name, value: name, depth: 0, parentName: '', hasChildren: false })
-      listed.add(name)
-    }
-  }
-  return out
+const deptFilterOptions = computed(() =>
+  (departmentStore.department_select || []).filter(d => !d.parent_id).map(d => ({ value: d.value, label: d.label, name: d.name || d.label }))
+)
+const subDeptFilterOptions = computed(() => {
+  const selected = selectedDepartments.value
+  if (!selected.length) return []
+  return (departmentStore.department_select || []).filter(d => selected.includes(d.parent_id)).map(d => ({ value: d.value, label: d.label, name: d.name || d.label }))
 })
-const filteredDepartmentOptions = computed(() => {
-  const q = deptSearch.value.trim().toLowerCase()
-  if (!q) return departmentOptions.value
-  return departmentOptions.value.filter(o => o.name.toLowerCase().includes(q) || String(o.parentName || '').toLowerCase().includes(q))
+const deptNameById = computed(() => {
+  const m = new Map(); for (const d of (departmentStore.department_select || [])) m.set(d.value, d.name || d.label); return m
 })
-const departmentLabel = computed(() => filters.department.length ? `Department (${filters.department.length})` : 'All Departments')
-function toggleDepartment(value) {
-  const next = new Set(filters.department)
-  if (next.has(value)) next.delete(value)
-  else next.add(value)
-  filters.department = [...next]
-}
+const selectedDeptNames = computed(() => selectedDepartments.value.map(id => deptNameById.value.get(id)).filter(Boolean))
+const selectedSubDeptNames = computed(() => selectedSubDepartments.value.map(id => deptNameById.value.get(id)).filter(Boolean))
+const selectedSubDeptParentNames = computed(() => {
+  const names = new Set()
+  for (const id of selectedSubDepartments.value) {
+    const d = (departmentStore.department_select || []).find(x => x.value === id)
+    const p = d ? (departmentStore.department_select || []).find(x => x.value === d.parent_id) : null
+    if (p) names.add(p.name || p.label)
+  }
+  return [...names]
+})
+watch(selectedDepartments, () => {
+  const allowed = new Set((departmentStore.department_select || []).filter(d => selectedDepartments.value.includes(d.parent_id)).map(d => d.value))
+  selectedSubDepartments.value = selectedSubDepartments.value.filter(v => allowed.has(v))
+})
 const locationLabelById = computed(() => {
   const map = new Map()
   for (const en of empEnrich.value.values()) {
@@ -952,7 +899,22 @@ const filteredRows = computed(() => {
   const to = filters.dateTo ? new Date(filters.dateTo + 'T23:59:59') : null
 
   return activeItems.value.filter((row) => {
-    if (filters.department.length && !matchesDepartment(row.department, filters.department)) return false
+    const rowDept = row.department || ''
+    if (selectedDepartments.value.length) {
+      const parentName = departmentParentByName.value.get(rowDept) || ''
+      const isSub = !!parentName
+      const matchesParent = selectedDeptNames.value.includes(rowDept) || selectedDeptNames.value.includes(parentName)
+      if (selectedSubDepartments.value.length) {
+        const matchesSub = selectedSubDeptNames.value.includes(rowDept)
+        if (!matchesSub) return false
+      } else {
+        // exact department only (exclude child sub-dept rows unless a subdept is selected)
+        if (!matchesParent) return false
+        if (isSub && selectedDeptNames.value.includes(parentName) && !selectedDeptNames.value.includes(rowDept)) return false
+      }
+    } else if (selectedSubDepartments.value.length) {
+      if (!selectedSubDeptNames.value.includes(rowDept)) return false
+    }
     if (filters.location) {
       const selectedLabel = locationOptions.value.find(o => o.value === filters.location)?.label
       if (row.locationId !== filters.location && row.location !== selectedLabel) return false
@@ -1303,6 +1265,8 @@ function employeeLink(row) {
 }
 
 function resetFilters() {
+  selectedDepartments.value = []
+  selectedSubDepartments.value = []
   filters.department = []
   filters.location = ''
   filters.leaveType = ''
@@ -1311,6 +1275,7 @@ function resetFilters() {
   filters.dateFrom = ''
   filters.dateTo = ''
   filters.search = ''
+  page.value = 1
 }
 
 function goPage(p) {
@@ -1425,6 +1390,7 @@ async function load() {
       $api.get('/departments/all', { params: { organization_id: organizationId.value } })
         .then((r) => { allDepartments.value = r.data?.departments ?? [] })
         .catch((e) => console.warn('[ApprovalsInbox] departments failed', e)),
+      (async () => { try { departmentStore.organization_id = organizationId.value; await departmentStore.fetchAllDepartments() } catch(e){} })(),
       $api.get(`/api/v1/organizations/${organizationId.value}/locations`, { params: { page: 1, limit: 200 } })
         .then((r) => { orgLocations.value = r.data?.locations ?? [] })
         .catch((e) => console.warn('[ApprovalsInbox] locations failed', e)),

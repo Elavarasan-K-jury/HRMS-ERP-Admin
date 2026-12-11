@@ -26,6 +26,7 @@
                 <ProfileTab v-else-if="activeTab === 'profile'" :employee="employee" :employee-id="route.params.employee" @updated="loadEmployee" />
                 <JobTab v-else-if="activeTab === 'job'" :employee="employee" :employee-id="route.params.employee" :organization-id="route.params.organization" :can-edit="true" />
                 <DocumentsTab v-else-if="activeTab === 'documents'" :employee="employee" :employee-id="route.params.employee" :organization-id="route.params.organization" />
+                <AttendanceLogTab v-else-if="activeTab === 'attendance'" :employee-id="route.params.employee" />
             </div>
         </div>
     </div>
@@ -61,6 +62,7 @@ import AboutTab from '../../../../../components/employee/profile/AboutTab.vue'
 import ProfileTab from '../../../../../components/employee/profile/ProfileTab.vue'
 import JobTab from '../../../../../components/employee/profile/JobTab.vue'
 import DocumentsTab from '../../../../../components/employee/profile/DocumentsTab.vue'
+import AttendanceLogTab from '../../../../../components/employee/profile/AttendanceLogTab.vue'
 import EmployeeForm from '../../../../../components/employee/form.vue'
 import { apiAddressToStore } from '../../../../../utils/employeeProfile'
 
@@ -125,7 +127,7 @@ const editModal = ref(false)
 const formTitle = ref('Update Employee')
 const probationPolicyStore = useProbationPolicyStore()
 
-const VALID_TABS = ['about', 'profile', 'job', 'documents']
+const VALID_TABS = ['about', 'profile', 'job', 'documents', 'attendance']
 const activeTab = ref(VALID_TABS.includes(route.query.tab) ? route.query.tab : 'about')
 
 const setTab = (tab) => {

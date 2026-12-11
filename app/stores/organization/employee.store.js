@@ -352,6 +352,16 @@ export const useEmployeesStore = defineStore('employee', {
                 postalCode: (addr.postal_code || '').trim() || null,
             }
         },
+        isUnder18(dob) {
+            if (!dob) return false
+            const d = new Date(dob)
+            if (Number.isNaN(d.getTime())) return false
+            const t = new Date()
+            let age = t.getFullYear() - d.getFullYear()
+            const m = t.getMonth() - d.getMonth()
+            if (m < 0 || (m === 0 && t.getDate() < d.getDate())) age--
+            return age < 18
+        },
         async saveEmployee() {
             this.loading = true
             const toast = useToast()
@@ -359,6 +369,16 @@ export const useEmployeesStore = defineStore('employee', {
             this.error = null
             let success = false
             try {
+                if (this.isUnder18(this.dateOfBirth)) {
+                    toast.error({ title: 'Invalid Date of Birth', message: 'Employee must be at least 18 years old.', timeout: 2500 })
+                    throw new Error('Employee must be at least 18 years old.')
+                }
+                for (const rel of (this.relationships || [])) {
+                    if (this.isUnder18(rel?.date_of_birth)) {
+                        toast.error({ title: 'Invalid Date of Birth', message: 'Relationship date of birth must be at least 18 years old.', timeout: 2500 })
+                        throw new Error('Relationship must be at least 18 years old.')
+                    }
+                }
                 if (this.employee_id) {
                     const { data } = await $api.put(`/employees/${this.employee_id}`, {
                         organizationId: this.organization_id,

@@ -156,6 +156,37 @@ const subDepartments = computed(() => {
 
 const deptOptions = computed(() => departments.value.map(d => ({ value: d.value, label: d.label })))
 const subDeptOptions = computed(() => subDepartments.value.map(d => ({ value: d.value, label: d.label })))
+
+const buildDepartmentFilter = () => {
+    const selectedParents = selectedDepartments.value
+    const selectedSubs = selectedSubDepartments.value
+    if (!selectedParents.length && !selectedSubs.length) return null
+    const subIds = new Set(selectedSubs)
+    const parentOfSub = new Set(
+        departmentStore.department_select
+            .filter(d => subIds.has(d.value) && d.parent_id)
+            .map(d => d.parent_id)
+    )
+    const ids = []
+    for (const parentId of selectedParents) {
+        if (parentOfSub.has(parentId)) {
+            for (const subId of selectedSubs) {
+                const sub = departmentStore.department_select.find(d => d.value === subId)
+                if (sub?.parent_id === parentId) ids.push(subId)
+            }
+        } else {
+            ids.push(parentId)
+        }
+    }
+    // include any selected subs whose parent isn't currently selected (defensive)
+    for (const subId of selectedSubs) {
+        const sub = departmentStore.department_select.find(d => d.value === subId)
+        if (!sub?.parent_id || !selectedParents.includes(sub.parent_id)) {
+            if (!ids.includes(subId)) ids.push(subId)
+        }
+    }
+    return ids.length ? ids.join(',') : null
+}
 const branchOptions = computed(() => {
     const opts = branchStore.branch_select.map(b => ({ value: b.value, label: b.label }))
     if (orgName.value) opts.unshift({ value: '__org__', label: orgName.value })
@@ -183,22 +214,32 @@ const selectedCategories = ref([])
 
 watch(selectedCategories, async () => {
     category_id.value = selectedCategories.value.length ? selectedCategories.value.join(',') : null
+    page.value = 1
     await fetchEmployees()
 })
 
-watch(selectedDepartments, async () => {
-    selectedSubDepartments.value = []
-    department_id.value = selectedDepartments.value.length ? selectedDepartments.value.join(',') : null
+const applyDepartmentFilter = async () => {
+    department_id.value = buildDepartmentFilter()
+    page.value = 1
     await fetchEmployees()
+}
+
+watch(selectedDepartments, async () => {
+    const allowed = new Set(
+        departmentStore.department_select
+            .filter(d => selectedDepartments.value.includes(d.parent_id))
+            .map(d => d.value)
+    )
+    const pruned = selectedSubDepartments.value.filter(v => allowed.has(v))
+    if (pruned.length !== selectedSubDepartments.value.length) {
+        selectedSubDepartments.value = pruned
+        return
+    }
+    await applyDepartmentFilter()
 })
 
 watch(selectedSubDepartments, async () => {
-    department_id.value = selectedSubDepartments.value.length
-        ? selectedSubDepartments.value.join(',')
-        : selectedDepartments.value.length
-            ? selectedDepartments.value.join(',')
-            : null
-    await fetchEmployees()
+    await applyDepartmentFilter()
 })
 
 watch(selectedBranches, async () => {
@@ -207,6 +248,7 @@ watch(selectedBranches, async () => {
     } else {
         branch_filter.value = selectedBranches.value.length ? selectedBranches.value.join(',') : null
     }
+    page.value = 1
     await fetchEmployees()
 })
 
@@ -223,12 +265,14 @@ const resetFilters = () => {
     selectedSubDepartments.value = []
     selectedBranches.value = []
     selectedCategories.value = []
+    page.value = 1
     fetchEmployees()
 }
 
 let searchTimer = null
 watch(search, () => {
     clearTimeout(searchTimer)
+    page.value = 1
     searchTimer = setTimeout(() => fetchEmployees(), 400)
 })
 
@@ -438,6 +482,10 @@ const saveEmployee = async () => {
 
 const fetchEmployees = async () => {
     await employeesStore.fetchEmployees()
+    if (!employeesStore.employees?.length && employeesStore.total > 0 && page.value > 1) {
+        page.value = 1
+        await employeesStore.fetchEmployees()
+    }
 }
 
 const prevPage = () => {

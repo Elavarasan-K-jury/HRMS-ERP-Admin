@@ -45,7 +45,7 @@ export const organization_menu = (org_id) => {
                     icon: 'ion:people',
                     children: [
                         { label: 'Employees List', path: `/organization/${org_id}/organization/employees`, icon: 'ion:person-outline', permission: 'employees.view' },
-                        { label: 'Login', path: `/organization/${org_id}/organization/employees/login`, icon: 'ion:log-in-outline', permission: 'employees.view' },
+                        { label: 'Portal Logins', path: `/organization/${org_id}/organization/employees/login`, icon: 'ion:log-in-outline', permission: 'employees.view' },
                     ],
                 },
             ],

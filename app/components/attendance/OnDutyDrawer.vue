@@ -175,12 +175,14 @@ import { useAuthStore } from '~/stores/shared/auth.store'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
+  employeeId: { type: String, default: '' },
 })
 const emit = defineEmits(['update:modelValue', 'submitted'])
 
 const { $api } = useNuxtApp()
 const toast = useToast()
 const auth = useAuthStore()
+const route = useRoute()
 
 const loadingPolicy = ref(false)
 const policyError = ref('')
@@ -253,7 +255,8 @@ async function loadPolicy() {
   policyError.value = ''
   policyWarning.value = ''
   try {
-    const employeeId = auth.employee || auth.user?.id || ''
+    const employeeId = props.employeeId || route?.params?.employee || auth.employee || auth.user?.id || ''
+    if (!employeeId) { return }
     const { data } = await $api.get('/time-tracking-policies/resolve', {
       params: { employee_id: employeeId },
     })
@@ -277,7 +280,8 @@ async function loadPolicy() {
     if (!allowHalfDay.value && form.duration === 'HALF_DAY') form.duration = 'FULL_DAY'
     if (!allowHourly.value && form.duration === 'HOURLY') form.duration = 'FULL_DAY'
   } catch (err) {
-    policyWarning.value = `${err?.response?.data?.error || err?.message || 'Could not load On-Duty policy'} You can still submit; HR will validate it.`
+    console.warn('[OnDutyDrawer] policy resolve failed', err?.response?.data || err?.message)
+    policyWarning.value = ''
   } finally {
     loadingPolicy.value = false
   }

@@ -8,7 +8,9 @@
  */
 
 let cache = null
+let cacheKey = ''
 let inflight = null
+let inflightKey = ''
 
 function todayKey() {
     const n = new Date()
@@ -146,8 +148,9 @@ async function loadPolicyHolidays($api, organizationId, policyId) {
  * }>}
  */
 export async function loadAttendanceCalendarData({ employeeId, organizationId, force = false } = {}) {
-    if (cache && !force) return cache
-    if (inflight && !force) return inflight
+    const key = `${employeeId || ''}|${organizationId || ''}`
+    if (cache && cacheKey === key && !force) return cache
+    if (inflight && inflightKey === key && !force) return inflight
 
     if (!employeeId) {
         cache = {
@@ -162,10 +165,12 @@ export async function loadAttendanceCalendarData({ employeeId, organizationId, f
             availableHolidayYears: [],
             loaded: true,
         }
+        cacheKey = key
         return cache
     }
 
     const { $api } = useNuxtApp()
+    inflightKey = key
     inflight = (async () => {
         try {
             // ALL assignments so historical/future dates can resolve coverage
@@ -216,9 +221,11 @@ export async function loadAttendanceCalendarData({ employeeId, organizationId, f
                 loaded: true,
             }
             cache = result
+            cacheKey = key
             return result
         } finally {
             inflight = null
+            inflightKey = ''
         }
     })()
 

@@ -25,6 +25,8 @@
                 data-testid="ttp-alloc-filter-business-unit" />
             <EmployeesFilterDropdown v-model="selectedDepartments" :options="deptOptions" title="Department"
                 data-testid="ttp-alloc-filter-department" />
+            <EmployeesFilterDropdown v-model="selectedSubDepartments" :options="subDeptOptions" title="Sub Department"
+                data-testid="ttp-alloc-filter-sub-department" />
             <EmployeesFilterDropdown v-model="selectedLocations" :options="locationOptions" title="Location"
                 data-testid="ttp-alloc-filter-location" />
             <select v-model="captureScheme" data-testid="ttp-alloc-filter-capture"
@@ -228,12 +230,52 @@ const rangeEnd = computed(() => Math.min(total.value, page.value * limit.value))
 
 const selectedBranches = ref([])
 const selectedDepartments = ref([])
+const selectedSubDepartments = ref([])
 const selectedLocations = ref([])
 const captureScheme = ref('')
 
+const departments = computed(() => departmentStore.department_select.filter(d => !d.parent_id))
+const subDepartments = computed(() => {
+    const selected = selectedDepartments.value
+    if (!selected.length) return []
+    return departmentStore.department_select.filter(d => selected.includes(d.parent_id))
+})
+const deptOptions = computed(() => departments.value.map(d => ({ value: d.value, label: d.label })))
+const subDeptOptions = computed(() => subDepartments.value.map(d => ({ value: d.value, label: d.label })))
+
+const buildDepartmentFilter = () => {
+    const selectedParents = selectedDepartments.value
+    const selectedSubs = selectedSubDepartments.value
+    if (!selectedParents.length && !selectedSubs.length) return null
+    const subIds = new Set(selectedSubs)
+    const parentOfSub = new Set(
+        departmentStore.department_select
+            .filter(d => subIds.has(d.value) && d.parent_id)
+            .map(d => d.parent_id)
+    )
+    const ids = []
+    for (const parentId of selectedParents) {
+        if (parentOfSub.has(parentId)) {
+            for (const subId of selectedSubs) {
+                const sub = departmentStore.department_select.find(d => d.value === subId)
+                if (sub?.parent_id === parentId) ids.push(subId)
+            }
+        } else {
+            ids.push(parentId)
+        }
+    }
+    for (const subId of selectedSubs) {
+        const sub = departmentStore.department_select.find(d => d.value === subId)
+        if (!sub?.parent_id || !selectedParents.includes(sub.parent_id)) {
+            if (!ids.includes(subId)) ids.push(subId)
+        }
+    }
+    return ids.length ? ids.join(',') : null
+}
+
 const hasActiveFilters = computed(() =>
     !!search.value || selectedBranches.value.length > 0 || selectedDepartments.value.length > 0
-    || selectedLocations.value.length > 0 || !!captureScheme.value)
+    || selectedSubDepartments.value.length > 0 || selectedLocations.value.length > 0 || !!captureScheme.value)
 
 const fetchAllocation = async () => {
     if (!orgId.value) return
@@ -241,12 +283,13 @@ const fetchAllocation = async () => {
     error.value = ''
     try {
         const { $api } = useNuxtApp()
+        const deptId = buildDepartmentFilter()
         const { data } = await $api.get('/time-tracking-policies/assignments', {
             params: {
                 page: page.value,
                 limit: limit.value,
                 search: search.value || undefined,
-                department_id: selectedDepartments.value.length ? selectedDepartments.value.join(',') : undefined,
+                department_id: deptId || undefined,
                 location_id: selectedLocations.value.length ? selectedLocations.value.join(',') : undefined,
                 branch_id: selectedBranches.value.length ? selectedBranches.value.join(',') : undefined,
                 sources: captureScheme.value || undefined,
@@ -270,7 +313,21 @@ watch(search, () => {
     clearTimeout(search._t)
     search._t = setTimeout(() => { page.value = 1; fetchAllocation() }, 400)
 })
-watch([selectedBranches, selectedDepartments, selectedLocations, captureScheme], () => {
+watch(selectedDepartments, () => {
+    const allowed = new Set(
+        departmentStore.department_select
+            .filter(d => selectedDepartments.value.includes(d.parent_id))
+            .map(d => d.value)
+    )
+    const pruned = selectedSubDepartments.value.filter(v => allowed.has(v))
+    if (pruned.length !== selectedSubDepartments.value.length) {
+        selectedSubDepartments.value = pruned
+        return
+    }
+    page.value = 1
+    fetchAllocation()
+})
+watch([selectedBranches, selectedSubDepartments, selectedLocations, captureScheme], () => {
     page.value = 1
     fetchAllocation()
 })
@@ -282,6 +339,7 @@ function resetFilters() {
     search.value = ''
     selectedBranches.value = []
     selectedDepartments.value = []
+    selectedSubDepartments.value = []
     selectedLocations.value = []
     captureScheme.value = ''
     page.value = 1
@@ -422,9 +480,6 @@ const submitModal = async () => {
 /* ------------------------------ filters/stores --------------------------- */
 const branchOptions = computed(() =>
     branchStore.branch_select.map(b => ({ value: b.value, label: b.label })))
-
-const deptOptions = computed(() =>
-    departmentStore.department_select.map(d => ({ value: d.value, label: d.label })))
 
 const locationOptions = computed(() => {
     const branchesById = {}

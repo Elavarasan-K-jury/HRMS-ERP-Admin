@@ -117,7 +117,7 @@
             </div>
         </section>
 
-        <UiSidebarModal width="980px" v-model="categoryModal" :title="categoryFormTitle">
+        <UiSidebarModal width="760px" v-model="categoryModal" :title="categoryFormTitle">
             <EmployeeCategoryForm :show="categoryModal" />
             <template #footer>
                 <UiButton :disabled="categorySaving" @click="closeCategoryModal" color="#fff" text="Cancel"

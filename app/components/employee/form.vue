@@ -85,7 +85,8 @@
                 Date of Birth:
             </p>
             <FormInput v-model="dateOfBirth" type="date" class="w-full" prepend-icon="bx:bx-calendar" color="#fff"
-                size="md" rounded="lg" placeholder="Date of Birth" />
+                size="md" rounded="lg" placeholder="Date of Birth" :max="maxAdultDob" />
+            <p class="mt-1 text-[11px] text-white/45">Employee must be at least 18 years old.</p>
         </div>
         <div class="col-span-6 w-full flex flex-col items-start">
             <p class="text-md text-white/80" for="Department Name">
@@ -510,7 +511,7 @@
                     <div class="col-span-6 w-full flex flex-col items-start">
                         <label class="text-md text-white/80">Date of Birth:</label>
                         <FormInput v-model="rel.date_of_birth" type="date" class="w-full" prepend-icon="bx:bx-calendar"
-                            color="#fff" size="md" rounded="lg" placeholder="Date of Birth" />
+                            color="#fff" size="md" rounded="lg" placeholder="Date of Birth" :max="maxAdultDob" />
                     </div>
                     <div class="col-span-12 flex flex-row justify-end items-center gap-2">
                         <span @click="employeesStore.removeRelationship(index)"
@@ -696,6 +697,12 @@ const fullNamePreview = computed(() => {
     const f = (first_name.value || '').trim()
     const l = (last_name.value || '').trim()
     return f || l ? `${f} ${l}`.trim() : ''
+})
+const maxAdultDob = computed(() => {
+    const t = new Date()
+    const d = new Date(t.getFullYear() - 18, t.getMonth(), t.getDate())
+    const pad = (n) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
 })
 
 const workerTypeOptions = [

@@ -169,6 +169,11 @@ import {
 import { loadAttendanceCalendarData, ensureHolidayYearAvailability, getAttendanceCalendarCache } from '../../data/attendanceCalendarData'
 import { useAuthStore } from '../../stores/shared/auth.store'
 
+const props = defineProps({
+    employeeId: { type: String, default: '' },
+    organizationId: { type: String, default: '' },
+})
+
 const auth = useAuthStore()
 
 const now = new Date()
@@ -189,13 +194,14 @@ const holidayPolicyName = ref('')
 const NEXT_YEAR_DISABLED_REASON = "Next year's holiday calendar is not yet available."
 
 const employeeId = computed(() => {
+    if (props.employeeId) return props.employeeId
     const e = auth.employee
     if (!e) return ''
     if (typeof e === 'string') return e
     return e.id || e.employee_id || ''
 })
 
-const organizationId = computed(() => auth.organization || auth.user?.organization_id || '')
+const organizationId = computed(() => props.organizationId || auth.organization || auth.user?.organization_id || '')
 
 const title = computed(() => monthLabel(viewYear.value, viewMonth.value))
 

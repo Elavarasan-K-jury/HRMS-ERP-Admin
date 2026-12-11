@@ -13,13 +13,16 @@ const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
 /** Backend returns dates as YYYY-MM-DD (logs) or dd/mm/yyyy (attendance objects). */
 function dateKeyFrom(value) {
     if (!value) return ''
-    const s = String(value)
-    let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/)
-    if (m) return `${m[1]}-${m[2]}-${m[3]}`
-    m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/)
+    const s = String(value).trim()
+    const plain = s.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+    if (plain) return `${plain[1]}-${plain[2]}-${plain[3]}`
+    // dd/mm/yyyy from proto display format (already IST business date)
+    let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/)
     if (m) return `${m[3]}-${pad2(m[2])}-${pad2(m[1])}`
     const d = new Date(s)
-    return isNaN(d) ? '' : `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+    if (isNaN(d.getTime())) return ''
+    // Use local date parts so IST business day is preserved (avoids UTC shift).
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
 }
 
 /** check_in/check_out arrive as 'dd/mm/yyyy, hh:mm AM/PM' (en-IN) or ISO. */
@@ -141,6 +144,14 @@ function rangeForPeriod(periodId, now) {
         const start = new Date(today)
         start.setDate(start.getDate() - 29)
         return { start, end: today }
+    }
+    if (String(periodId || '').startsWith('custom:')) {
+        const [, s, e] = String(periodId).split(':')
+        const start = s ? new Date(`${s}T00:00:00`) : today
+        const endRaw = e ? new Date(`${e}T00:00:00`) : today
+        const end = endRaw > today ? today : endRaw
+        if (isNaN(start.getTime()) || isNaN(end.getTime())) return { start: today, end: today }
+        return { start: start > end ? end : start, end }
     }
     const [y, m] = String(periodId || '').split('-').map(Number)
     if (!y || !m) return { start: today, end: today }
@@ -271,8 +282,8 @@ export const useEmployeeAttendanceStore = defineStore('employeeAttendance', {
          *  - GET /attendance  → one record per day (gross/effective/late/status)
          *  - GET /attendance/logs → raw CHECK_IN / CHECK_OUT punches for history
          */
-        async fetchAttendanceLogs({ periodId = '30d', now = new Date() } = {}) {
-            const employeeId = this.employeeId()
+        async fetchAttendanceLogs({ periodId = '30d', now = new Date(), employeeId: employeeIdArg = null } = {}) {
+            const employeeId = employeeIdArg || this.employeeId()
             if (!employeeId) {
                 this.logRows = []
                 return
@@ -280,7 +291,7 @@ export const useEmployeeAttendanceStore = defineStore('employeeAttendance', {
 
             this.logsLoading = true
             this.logsError = null
-            this.logsParams = { periodId, now }
+            this.logsParams = { periodId, now, employeeId: employeeIdArg || null }
 
             try {
                 const { $api } = useNuxtApp()
@@ -505,17 +516,10 @@ export const useEmployeeAttendanceStore = defineStore('employeeAttendance', {
                     } else if (isFuture) {
                         arrival = { kind: 'none', label: '—' }
                     } else if (lateMinutes > 0) {
-                        const firstIn = punches.find((p) => normalizeLogType(p.type) === 'CLOCK_IN')
-                        const actualInMs = firstIn ? new Date(firstIn.created_at).getTime() : parseStamp(rec?.check_in)
-                        const startMs = shift && !isFlexibleShift(shift) ? shiftStartMsOnDate(shift, d) : null
-                        let lateSeconds = lateMinutes * 60
-                        if (actualInMs != null && startMs != null) {
-                            const delta = Math.floor((actualInMs - startMs) / 1000)
-                            if (delta > 0) lateSeconds = delta
-                        }
+                        // Use backend-computed late metric (shared source of truth).
                         arrival = {
                             kind: 'late',
-                            label: formatLateDuration(lateSeconds),
+                            label: formatLateDuration(Math.round(lateMinutes * 60)),
                             completed: hoursComplete,
                         }
                     } else if (hasPunch) {

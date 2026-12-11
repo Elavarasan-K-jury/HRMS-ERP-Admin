@@ -30,7 +30,7 @@
             <div class="tab-content">
                 <template v-if="activeTab === 'logs'">
                     <!-- Period bar: selected month+year (left) | filters (right) -->
-                    <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mt-4"
+                    <div ref="periodBarRef" class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mt-4"
                         data-testid="log-period-bar">
                         <div class="shrink-0">
                             <p class="text-[11px] uppercase tracking-[0.2em] text-white/40 font-semibold mb-0.5">
@@ -43,13 +43,19 @@
                         <div class="flex flex-wrap items-center justify-start md:justify-end gap-2.5"
                             data-testid="log-period-filters">
                             <button v-for="p in periodFilters" :key="p.id" type="button" data-testid="log-period"
-                                :data-period="p.id" @click="selectedPeriod = p.id"
+                                :data-period="p.id" @click="selectPeriod(p.id)"
                                 class="px-4 py-2 text-sm font-semibold uppercase tracking-wider rounded-lg border transition"
                                 :class="selectedPeriod === p.id
                                     ? 'text-[#4aff7a] bg-[#4aff7a]/10 border-[#4aff7a]/60'
                                     : 'text-white/55 bg-white/5 border-white/10 hover:text-white/85 hover:bg-white/10'">
                                 {{ p.label }}
                             </button>
+                            <div v-if="selectedPeriod === 'custom'" class="flex items-center gap-2">
+                                <input v-model="customStart" type="date" class="h-[38px] rounded-lg border border-white/15 bg-black/20 px-3 text-sm text-white [color-scheme:dark] outline-none transition focus:border-emerald-300/60" aria-label="Custom start date" />
+                                <span class="text-white/40 text-xs">to</span>
+                                <input v-model="customEnd" type="date" class="h-[38px] rounded-lg border border-white/15 bg-black/20 px-3 text-sm text-white [color-scheme:dark] outline-none transition focus:border-emerald-300/60" aria-label="Custom end date" />
+                                <button type="button" class="px-3 py-2 text-sm font-semibold rounded-lg border border-emerald-400/40 text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 transition disabled:opacity-40" :disabled="!customStart || !customEnd" @click="applyCustomRange">Apply</button>
+                            </div>
                         </div>
                     </div>
 
@@ -353,7 +359,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getAttendancePeriodFilters } from '../../../data/attendanceLogMock'
 import { useEmployeeAttendanceStore as useClockAttendanceStore } from '../../../stores/organization/attendance.store'
@@ -454,8 +460,13 @@ watch(() => route.path, (path) => {
 
 /* ---- Attendance Logs (dynamic: backend attendance records + raw punches) ---- */
 const now = new Date()
-const periodFilters = computed(() => getAttendancePeriodFilters(now))
+const periodFilters = computed(() => [...getAttendancePeriodFilters(now), { id: 'custom', label: 'Custom', kind: 'custom' }])
 const selectedPeriod = ref('30d')
+const showCustomRange = ref(false)
+const customStart = ref('')
+const customEnd = ref('')
+const customApplied = ref('')
+const periodBarRef = ref(null)
 const logRows = computed(() => clockStore.logRows)
 const logsLoading = computed(() => clockStore.logsLoading)
 const logsError = computed(() => clockStore.logsError)
@@ -467,16 +478,42 @@ const selectedPeriodLabel = computed(() => {
     if (selectedPeriod.value === '30d') {
         return `Last 30 Days · ${MONTH_FULL[now.getMonth()]} ${now.getFullYear()}`
     }
+    if (selectedPeriod.value === 'custom') {
+        if (customApplied.value?.startsWith('custom:')) {
+            const [, s, e] = customApplied.value.split(':')
+            return `Custom · ${s} to ${e}`
+        }
+        return 'Custom Range'
+    }
     const [y, m] = selectedPeriod.value.split('-').map(Number)
     return `${MONTH_FULL[m - 1]} ${y}`
 })
 
+const selectPeriod = (id) => {
+    selectedPeriod.value = id
+    if (id === 'custom') showCustomRange.value = true
+}
+
+const applyCustomRange = async () => {
+    if (!customStart.value || !customEnd.value) return
+    const start = customStart.value <= customEnd.value ? customStart.value : customEnd.value
+    const end = customStart.value <= customEnd.value ? customEnd.value : customStart.value
+    customApplied.value = `custom:${start}:${end}`
+    selectedPeriod.value = 'custom'
+    showCustomRange.value = false
+    await clockStore.fetchAttendanceLogs({ periodId: customApplied.value })
+    await nextTick()
+    periodBarRef.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+}
+
 watch(selectedPeriod, (periodId) => {
+    if (periodId === 'custom') return
+    showCustomRange.value = false
     clockStore.fetchAttendanceLogs({ periodId })
 }, { immediate: true })
 
 watch(() => auth.employee || auth.user?.id, (id) => {
-    if (id) clockStore.fetchAttendanceLogs({ periodId: selectedPeriod.value })
+    if (id) clockStore.fetchAttendanceLogs({ periodId: selectedPeriod.value === 'custom' ? (customApplied.value || '30d') : selectedPeriod.value })
 })
 
 const openMenuId = ref(null)

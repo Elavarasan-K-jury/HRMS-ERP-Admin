@@ -249,6 +249,36 @@ const subDepartments = computed(() => {
 })
 const deptOptions = computed(() => departments.value.map(d => ({ value: d.value, label: d.label })))
 const subDeptOptions = computed(() => subDepartments.value.map(d => ({ value: d.value, label: d.label })))
+
+const buildDepartmentFilter = () => {
+    const selectedParents = selectedDepartments.value
+    const selectedSubs = selectedSubDepartments.value
+    if (!selectedParents.length && !selectedSubs.length) return null
+    const subIds = new Set(selectedSubs)
+    const parentOfSub = new Set(
+        departmentStore.department_select
+            .filter(d => subIds.has(d.value) && d.parent_id)
+            .map(d => d.parent_id)
+    )
+    const ids = []
+    for (const parentId of selectedParents) {
+        if (parentOfSub.has(parentId)) {
+            for (const subId of selectedSubs) {
+                const sub = departmentStore.department_select.find(d => d.value === subId)
+                if (sub?.parent_id === parentId) ids.push(subId)
+            }
+        } else {
+            ids.push(parentId)
+        }
+    }
+    for (const subId of selectedSubs) {
+        const sub = departmentStore.department_select.find(d => d.value === subId)
+        if (!sub?.parent_id || !selectedParents.includes(sub.parent_id)) {
+            if (!ids.includes(subId)) ids.push(subId)
+        }
+    }
+    return ids.length ? ids.join(',') : null
+}
 const branchOptions = computed(() => branchStore.branch_select.map(b => ({ value: b.value, label: b.label })))
 
 const locationOptions = computed(() => {
@@ -373,21 +403,28 @@ watch(selectedBranches, () => {
     fetchEmployees()
 })
 
-watch(selectedDepartments, () => {
-    selectedSubDepartments.value = []
-    departmentFilter.value = selectedDepartments.value.length ? selectedDepartments.value.join(',') : null
+const applyDepartmentFilter = () => {
+    departmentFilter.value = buildDepartmentFilter()
     page.value = 1
     fetchEmployees()
+}
+
+watch(selectedDepartments, () => {
+    const allowed = new Set(
+        departmentStore.department_select
+            .filter(d => selectedDepartments.value.includes(d.parent_id))
+            .map(d => d.value)
+    )
+    const pruned = selectedSubDepartments.value.filter(v => allowed.has(v))
+    if (pruned.length !== selectedSubDepartments.value.length) {
+        selectedSubDepartments.value = pruned
+        return
+    }
+    applyDepartmentFilter()
 })
 
 watch(selectedSubDepartments, () => {
-    departmentFilter.value = selectedSubDepartments.value.length
-        ? selectedSubDepartments.value.join(',')
-        : selectedDepartments.value.length
-            ? selectedDepartments.value.join(',')
-            : null
-    page.value = 1
-    fetchEmployees()
+    applyDepartmentFilter()
 })
 
 watch(selectedLocations, () => {

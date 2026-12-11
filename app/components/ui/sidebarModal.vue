@@ -32,7 +32,7 @@
                 </header>
 
                 <!-- Content -->
-                <div class="flex-1 overflow-y-auto p-5 glass-scroll">
+                <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 glass-scroll">
                     <slot>
                         <p class="text-white/60 text-sm">
                             Add your form or content here.

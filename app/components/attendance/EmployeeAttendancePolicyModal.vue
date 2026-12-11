@@ -199,7 +199,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useAuthStore } from '~/stores/shared/auth.store'
 
-const props = defineProps({ modelValue: { type: Boolean, default: false } })
+const props = defineProps({ modelValue: { type: Boolean, default: false }, employeeId: { type: String, default: '' } })
 const emit = defineEmits(['update:modelValue'])
 
 const open = computed({
@@ -241,7 +241,11 @@ function formatEffectiveDate(value) {
 }
 
 function applyPenalisationFromApi(policy) {
-  if (!policy) return
+  if (!policy) { penalisationPolicy.noAttendance = null; penalisationPolicy.lateArrival = null; penalisationPolicy.workHours = null; penalisationPolicy.missingSwipes = null; return }
+  penalisationPolicy.noAttendance = { lopDays: 1, bufferDays: 3 }
+  penalisationPolicy.lateArrival = { penalized: false, rules: [] }
+  penalisationPolicy.workHours = { rules: [], bufferDays: 3 }
+  penalisationPolicy.missingSwipes = { penalized: false }
   penalisationPolicy.effectiveDate = formatEffectiveDate(policy.effective_from || policy.effectiveFrom || penalisationPolicy.effectiveDate)
   const rules = policy.rules || {}
   const bufferDays = Number(policy.buffer_days ?? policy.bufferDays ?? penalisationPolicy.workHours?.bufferDays ?? 3)
@@ -333,9 +337,10 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const employeeId = auth.employee || auth.user?.id || ''
-    const pen = await $api.get('/attendance/my-penalization-policy', { params: { employee_id: employeeId } })
-    applyPenalisationFromApi(pen.data?.policy || null)
+    const employeeId = props.employeeId || auth.employee || auth.user?.id || ''
+    if (!employeeId) { error.value = 'Employee not found for policy.'; return }
+    const { data: pen } = await $api.get('/attendance/my-penalization-policy', { params: { employee_id: employeeId } })
+    applyPenalisationFromApi(pen?.policy || null)
   } catch (err) {
     error.value = err?.response?.data?.error || err?.message || 'Could not load attendance policy'
   } finally {

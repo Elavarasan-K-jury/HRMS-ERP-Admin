@@ -1,8 +1,8 @@
 <template>
-    <div v-if="loading" class="w-full h-full flex items-center justify-center">
+    <div v-if="loading" class="w-full min-h-[180px] flex items-center justify-center">
         <UiLoader />
     </div>
-    <div v-if="!loading" class="grid grid-cols-12 gap-2">
+    <div v-if="!loading" class="grid grid-cols-12 gap-4 items-start">
         <div class="col-span-12 w-full flex gap-1 flex-col items-start">
             <label class="text-md text-white/80" for="Department Name">
                 Category Name:
@@ -18,9 +18,14 @@
         <div class="col-span-12 w-full flex gap-1 flex-col items-start">
             <label class="text-md text-white/80" for="Employment Type">Employment Type</label>
             <FormSelect class="w-full" color="#fff" size="lg" rounded="lg" v-model="employment_type"
-                :options="employmentTypeOptions" placeholder="Select employment type" />
+                :options="employmentTypeOptions" placeholder="Select employment type" searchable clearable />
+            <div class="mt-2 flex w-full gap-2">
+                <FormInput class="flex-1" v-model="customEmploymentType" color="#fff" size="md" rounded="lg" placeholder="Or type custom employment type" />
+                <UiButton size="sm" color="#4aff7a" text="Use" prepend-icon="ion:checkmark" @click="applyCustomEmploymentType" :disabled="!customEmploymentType?.trim()" />
+            </div>
+            <p class="mt-1 text-[11px] text-white/45">Pick from list or enter a custom type.</p>
         </div>
-        <div class="col-span-2 w-full flex gap-1 flex-col items-center justify-evenly">
+        <div class="col-span-12 sm:col-span-4 w-full flex gap-2 flex-col items-start">
             <label class="text-md text-white/80" for="Designation Level">
                 Active:
             </label>
@@ -43,14 +48,21 @@ const empCategoryStore = useEmpCategoryStore();
 const authStore = useAuthStore();
 
 const loading = ref(false);
+const customEmploymentType = ref('')
 
-const employmentTypeOptions = [
+const baseEmploymentTypeOptions = [
     { value: 'PROBATION', label: 'Probation' },
     { value: 'INTERNSHIP', label: 'Internship' },
     { value: 'TRAINEE', label: 'Trainee' },
     { value: 'CONTRACT', label: 'Contract' },
     { value: 'PERMANENT', label: 'Permanent' },
 ]
+const employmentTypeOptions = computed(() => {
+    const cur = (employment_type.value || '').toString().trim()
+    if (!cur) return baseEmploymentTypeOptions
+    const exists = baseEmploymentTypeOptions.some(o => o.value.toLowerCase() === cur.toLowerCase())
+    return exists ? baseEmploymentTypeOptions : [{ value: cur, label: cur }, ...baseEmploymentTypeOptions]
+})
 
 const {
     name,
@@ -68,6 +80,20 @@ onMounted(async () => {
     }, 1000);
 });
 
+function normalizeEmploymentType(v) {
+    const raw = (v || '').toString().trim()
+    if (!raw) return 'PROBATION'
+    const match = baseEmploymentTypeOptions.find(o => o.value.toLowerCase() === raw.toLowerCase() || o.label.toLowerCase() === raw.toLowerCase())
+    if (match) return match.value
+    return raw.replace(/\s+/g, '_').replace(/[^A-Za-z0-9_]/g, '').toUpperCase().slice(0, 40) || 'PROBATION'
+}
+function applyCustomEmploymentType() {
+    const v = normalizeEmploymentType(customEmploymentType.value)
+    if (!v) return
+    employment_type.value = v
+    customEmploymentType.value = ''
+}
+
 const saveCategory = async () => {
     loading.value = true
     try {
@@ -75,12 +101,13 @@ const saveCategory = async () => {
             return
         }
         const { $api } = useNuxtApp()
+        const employmentType = normalizeEmploymentType(employment_type.value)
         if (empCategoryId.value) {
             await $api.put(`/employee-categories/${empCategoryId.value}`, {
                 name: name.value.trim(),
                 description: description.value,
                 is_active: is_active.value,
-                employment_type: employment_type.value,
+                employment_type: employmentType,
             })
         } else {
             await $api.post('/employee-categories', {
@@ -88,7 +115,7 @@ const saveCategory = async () => {
                 name: name.value.trim(),
                 description: description.value,
                 is_active: is_active.value,
-                employment_type: employment_type.value,
+                employment_type: employmentType,
             })
         }
     } catch (err) {
@@ -104,6 +131,7 @@ const closeForm = () => {
     is_active.value = true
     employment_type.value = 'PROBATION'
     empCategoryId.value = null
+    customEmploymentType.value = ''
 }
 
 watch(() => props.show, (val) => {

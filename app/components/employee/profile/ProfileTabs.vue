@@ -22,5 +22,6 @@ const tabs = [
     { label: 'Profile', value: 'profile' },
     { label: 'Job', value: 'job' },
     { label: 'Documents', value: 'documents' },
+    { label: 'Attendance Log', value: 'attendance' },
 ]
 </script>
